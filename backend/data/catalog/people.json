@@ -1,0 +1,192 @@
+{
+  "employees": [
+    {
+      "employee_id": "EMP001",
+      "name": "Rajesh Kumar",
+      "date_of_birth": "15-03-1985",
+      "company_id": "TECHCORP",
+      "enrolled_from": "01-04-2024",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP002",
+      "name": "Priya Singh",
+      "date_of_birth": "22-07-1990",
+      "company_id": "TECHCORP",
+      "enrolled_from": "01-04-2024",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP003",
+      "name": "Amit Verma",
+      "date_of_birth": "05-11-1988",
+      "company_id": "TECHCORP",
+      "enrolled_from": "01-04-2024",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP004",
+      "name": "Sneha Reddy",
+      "date_of_birth": "28-02-1992",
+      "company_id": "TECHCORP",
+      "enrolled_from": "01-04-2024",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP005",
+      "name": "Vikram Joshi",
+      "date_of_birth": "10-09-1979",
+      "company_id": "TECHCORP",
+      "enrolled_from": "01-09-2024",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP006",
+      "name": "Kavita Nair",
+      "date_of_birth": "18-06-1983",
+      "company_id": "TECHCORP",
+      "enrolled_from": "01-04-2024",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP007",
+      "name": "Suresh Patil",
+      "date_of_birth": "30-12-1975",
+      "company_id": "TECHCORP",
+      "enrolled_from": "01-04-2024",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP008",
+      "name": "Ravi Menon",
+      "date_of_birth": "14-04-1987",
+      "company_id": "TECHCORP",
+      "enrolled_from": "01-04-2024",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP009",
+      "name": "Anita Desai",
+      "date_of_birth": "25-08-1993",
+      "company_id": "TECHCORP",
+      "enrolled_from": "01-04-2024",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP010",
+      "name": "Deepak Shah",
+      "date_of_birth": "07-01-1980",
+      "company_id": "TECHCORP",
+      "enrolled_from": "01-04-2024",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP101",
+      "name": "Aarav Mehta",
+      "date_of_birth": "17-02-1988",
+      "company_id": "INITECH",
+      "enrolled_from": "01-04-2024",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP102",
+      "name": "Neha Kulkarni",
+      "date_of_birth": "09-10-1991",
+      "company_id": "INITECH",
+      "enrolled_from": "01-06-2024",
+      "enrolled_to": null
+    }
+  ],
+  "dependents": [
+    {
+      "person_id": "DEP001",
+      "primary_employee_id": "EMP001",
+      "name": "Sunita Kumar",
+      "date_of_birth": "20-05-1987",
+      "relationship": "SPOUSE",
+      "active": true
+    },
+    {
+      "person_id": "DEP002",
+      "primary_employee_id": "EMP001",
+      "name": "Arjun Kumar",
+      "date_of_birth": "12-08-2015",
+      "relationship": "SON",
+      "active": true
+    },
+    {
+      "person_id": "DEP003",
+      "primary_employee_id": "EMP003",
+      "name": "Mahesh Verma",
+      "date_of_birth": "20-01-1958",
+      "relationship": "FATHER",
+      "active": true
+    },
+    {
+      "person_id": "DEP004",
+      "primary_employee_id": "EMP007",
+      "name": "Lata Patil",
+      "date_of_birth": "14-08-1978",
+      "relationship": "SPOUSE",
+      "active": true
+    },
+    {
+      "person_id": "DEP005",
+      "primary_employee_id": "EMP007",
+      "name": "Rohan Patil",
+      "date_of_birth": "03-02-2010",
+      "relationship": "SON",
+      "active": true
+    },
+    {
+      "person_id": "DEP006",
+      "primary_employee_id": "EMP010",
+      "name": "Nisha Shah",
+      "date_of_birth": "19-09-1983",
+      "relationship": "SPOUSE",
+      "active": true,
+      "covered_from": "01-11-2024",
+      "covered_to": null
+    },
+    {
+      "person_id": "DEP101",
+      "primary_employee_id": "EMP101",
+      "name": "Diya Mehta",
+      "date_of_birth": "02-12-1990",
+      "relationship": "SPOUSE",
+      "active": true
+    },
+    {
+      "person_id": "DEP102",
+      "primary_employee_id": "EMP101",
+      "name": "Kabir Mehta",
+      "date_of_birth": "11-06-2016",
+      "relationship": "SON",
+      "active": true
+    },
+    {
+      "person_id": "DEP103",
+      "primary_employee_id": "EMP101",
+      "name": "Ira Mehta",
+      "date_of_birth": "25-03-2019",
+      "relationship": "DAUGHTER",
+      "active": true
+    },
+    {
+      "person_id": "DEP104",
+      "primary_employee_id": "EMP101",
+      "name": "Ramesh Mehta",
+      "date_of_birth": "08-07-1962",
+      "relationship": "FATHER",
+      "active": true
+    },
+    {
+      "person_id": "DEP105",
+      "primary_employee_id": "EMP101",
+      "name": "Savitri Mehta",
+      "date_of_birth": "30-11-1965",
+      "relationship": "MOTHER",
+      "active": false
+    }
+  ]
+}

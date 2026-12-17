@@ -1,0 +1,17 @@
+{
+  "policy_id": "PLUM_GHI_2024",
+  "versions": [
+    {
+      "version": "v1",
+      "effective_from": "01-04-2024",
+      "effective_to": "31-03-2025",
+      "file": "v1.json"
+    },
+    {
+      "version": "v2",
+      "effective_from": "01-04-2025",
+      "effective_to": "31-03-2026",
+      "file": "v2.json"
+    }
+  ]
+}

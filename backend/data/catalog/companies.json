@@ -1,0 +1,14 @@
+{
+  "companies": [
+    {
+      "company_id": "TECHCORP",
+      "name": "TechCorp Solutions Pvt Ltd",
+      "policy_id": "PLUM_GHI_2024"
+    },
+    {
+      "company_id": "INITECH",
+      "name": "Initech Systems Pvt Ltd",
+      "policy_id": "PLUM_GHI_PREMIUM_2024"
+    }
+  ]
+}
