@@ -39,7 +39,7 @@ class CatalogError(Exception):
 class CompanyRecord(BaseModel):
     company_id: str
     name: str
-    policy_id: str
+    active: bool = True
 
 
 class EmployeeRecord(BaseModel):
@@ -72,6 +72,7 @@ class DependentRecord(BaseModel):
 
 
 class PolicyVersionRecord(BaseModel):
+    policy_id: str
     version: str
     effective_from: AppDate
     effective_to: AppDate
@@ -79,11 +80,12 @@ class PolicyVersionRecord(BaseModel):
 
 
 class PolicyIndex(BaseModel):
-    policy_id: str
+    company_id: str
     versions: list[PolicyVersionRecord]
 
 
 class PolicyVersion(BaseModel):
+    company_id: str
     policy_id: str
     version: str
     effective_from: AppDate
@@ -107,16 +109,22 @@ class Catalog:
             if dependent.primary_employee_id == employee_id
         ]
 
-    def covered_relationships(self, policy_id: str) -> set[str]:
+    def covered_relationships(self, company_id: str) -> set[str]:
         covered: set[str] = set()
-        for version in self.policies[policy_id]:
+        for version in self.policies[company_id]:
             covered.update(version.covered_relationships)
         return covered
 
-    def version_on(self, policy_id: str, on: date) -> PolicyVersion | None:
-        for version in self.policies[policy_id]:
+    def version_on(self, company_id: str, on: date) -> PolicyVersion | None:
+        for version in self.policies[company_id]:
             if version.effective_from <= on <= version.effective_to:
                 return version
+        return None
+
+    def get_version(self, company_id: str, version: str) -> PolicyVersion | None:
+        for item in self.policies.get(company_id, []):
+            if item.version == version:
+                return item
         return None
 
 
@@ -174,7 +182,9 @@ def _load_companies(path: Path) -> dict[str, CompanyRecord]:
     return companies
 
 
-def _load_people(path: Path) -> tuple[dict[str, EmployeeRecord], dict[str, DependentRecord]]:
+def _load_people(
+    path: Path, company_id: str
+) -> tuple[dict[str, EmployeeRecord], dict[str, DependentRecord]]:
     raw = _read_object(path)
     employee_items = raw.get("employees")
     dependent_items = raw.get("dependents")
@@ -185,6 +195,12 @@ def _load_people(path: Path) -> tuple[dict[str, EmployeeRecord], dict[str, Depen
     employees: dict[str, EmployeeRecord] = {}
     for item in employee_items:
         record = _parse(EmployeeRecord, item, path)
+        if record.company_id != company_id:
+            message = (
+                f"Employee {record.employee_id} belongs to {record.company_id}, "
+                f"not folder {company_id}"
+            )
+            raise CatalogError(message)
         if record.employee_id in employees:
             message = f"Duplicate employee_id: {record.employee_id}"
             raise CatalogError(message)
@@ -192,45 +208,90 @@ def _load_people(path: Path) -> tuple[dict[str, EmployeeRecord], dict[str, Depen
 
     dependents: dict[str, DependentRecord] = {}
     for item in dependent_items:
-        dependent_record = _parse(DependentRecord, item, path)
-        if dependent_record.person_id in dependents:
-            message = f"Duplicate person_id: {dependent_record.person_id}"
+        dependent = _parse(DependentRecord, item, path)
+        if dependent.primary_employee_id not in employees:
+            message = (
+                f"Dependent {dependent.person_id} references unknown employee "
+                f"{dependent.primary_employee_id} in {path}"
+            )
             raise CatalogError(message)
-        dependents[dependent_record.person_id] = dependent_record
+        if dependent.person_id in dependents:
+            message = f"Duplicate person_id: {dependent.person_id}"
+            raise CatalogError(message)
+        dependents[dependent.person_id] = dependent
 
     return employees, dependents
 
 
-def _load_policies(directory: Path) -> dict[str, list[PolicyVersion]]:
-    policies_dir = directory / "policies"
-    if not policies_dir.is_dir():
-        message = f"Missing policies directory: {policies_dir}"
+def _load_people_files(
+    companies: dict[str, CompanyRecord], directory: Path
+) -> tuple[dict[str, EmployeeRecord], dict[str, DependentRecord]]:
+    root = directory / "companies"
+    if not root.is_dir():
+        message = f"Missing companies directory: {root}"
         raise CatalogError(message)
 
-    policies: dict[str, list[PolicyVersion]] = {}
-    for index_path in sorted(policies_dir.glob("*/index.json")):
-        index = _parse(PolicyIndex, _read_json(index_path), index_path)
-        if index.policy_id in policies:
-            message = f"Duplicate policy_id: {index.policy_id}"
+    folders = {path.name for path in root.iterdir() if path.is_dir()}
+    for company_id in sorted(companies.keys() - folders):
+        message = f"Missing folder for company: {company_id}"
+        raise CatalogError(message)
+    for company_id in sorted(folders - companies.keys()):
+        message = f"Unknown company folder: {company_id}"
+        raise CatalogError(message)
+
+    employees: dict[str, EmployeeRecord] = {}
+    dependents: dict[str, DependentRecord] = {}
+    for company_id in sorted(companies):
+        path = root / company_id / "people.json"
+        file_employees, file_dependents = _load_people(path, company_id)
+        for employee_id in file_employees.keys() & employees.keys():
+            message = f"Duplicate employee_id: {employee_id}"
             raise CatalogError(message)
-        policies[index.policy_id] = [
-            _load_policy_version(index_path.parent, index.policy_id, record)
-            for record in index.versions
-        ]
-    return policies
+        for person_id in file_dependents.keys() & dependents.keys():
+            message = f"Duplicate person_id: {person_id}"
+            raise CatalogError(message)
+        employees.update(file_employees)
+        dependents.update(file_dependents)
+    return employees, dependents
+
+
+def _load_policies(company_id: str, directory: Path) -> list[PolicyVersion]:
+    policies_dir = directory / "companies" / company_id / "policies"
+    index_path = policies_dir / "index.json"
+    index = _parse(PolicyIndex, _read_json(index_path), index_path)
+    if index.company_id != company_id:
+        message = (
+            f"Policy index company_id {index.company_id} does not match folder {company_id}"
+        )
+        raise CatalogError(message)
+
+    versions = [
+        _load_policy_version(policies_dir, company_id, record)
+        for record in index.versions
+    ]
+    _validate_versions(company_id, versions)
+    return sorted(versions, key=lambda item: item.effective_from)
 
 
 def _load_policy_version(
-    directory: Path, policy_id: str, record: PolicyVersionRecord
+directory: Path, company_id: str, record: PolicyVersionRecord
 ) -> PolicyVersion:
+    if record.file != f"{record.version}.json":
+        message = (
+            f"Policy version {record.version} for {company_id} "
+            f"must reference file {record.version}.json"
+        )
+        raise CatalogError(message)
+
     path = directory / record.file
     terms = _read_object(path)
-    if terms.get("policy_id") != policy_id:
-        message = f"Policy id in {path} does not match {policy_id}"
+    if terms.get("policy_id") != record.policy_id:
+        message = f"Policy id in {path} does not match {record.policy_id}"
         raise CatalogError(message)
 
     return PolicyVersion(
-        policy_id=policy_id,
+        company_id=company_id,
+        policy_id=record.policy_id,
         version=record.version,
         effective_from=record.effective_from,
         effective_to=record.effective_to,
@@ -253,44 +314,29 @@ def _covered_relationships(terms: dict[str, Any], path: Path) -> tuple[str, ...]
     return tuple(str(value) for value in values)
 
 
-def _validate(
-    companies: dict[str, CompanyRecord],
-    employees: dict[str, EmployeeRecord],
-    dependents: dict[str, DependentRecord],
-    policies: dict[str, list[PolicyVersion]],
-) -> None:
-    for employee in employees.values():
-        if employee.company_id not in companies:
-            message = f"Employee {employee.employee_id} references unknown company"
-            raise CatalogError(message)
-
-    for dependent in dependents.values():
-        if dependent.primary_employee_id not in employees:
-            message = f"Dependent {dependent.person_id} references unknown employee"
-            raise CatalogError(message)
-
-    for company in companies.values():
-        if company.policy_id not in policies:
-            message = f"Company {company.company_id} references unknown policy"
-            raise CatalogError(message)
-
-    for policy_id, versions in policies.items():
-        _validate_versions(policy_id, versions)
-
-
-def _validate_versions(policy_id: str, versions: list[PolicyVersion]) -> None:
+def _validate_versions(company_id: str, versions: list[PolicyVersion]) -> None:
     if not versions:
-        message = f"Policy {policy_id} has no versions"
+        message = f"Company {company_id} has no policy versions"
         raise CatalogError(message)
+
+    seen: set[str] = set()
+    for version in versions:
+        if version.version in seen:
+            message = f"Duplicate policy version {version.version} for {company_id}"
+            raise CatalogError(message)
+        seen.add(version.version)
 
     previous: PolicyVersion | None = None
     for version in sorted(versions, key=lambda item: item.effective_from):
         if version.effective_from > version.effective_to:
-            message = f"Policy {policy_id} version {version.version} ends before it starts"
+            message = (
+                f"Policy version {version.version} for {company_id} ends before it starts"
+            )
             raise CatalogError(message)
         if previous is not None and version.effective_from <= previous.effective_to:
             message = (
-                f"Policy {policy_id} versions {previous.version} and {version.version} overlap"
+                f"Policy versions {previous.version} and {version.version} "
+                f"for {company_id} overlap"
             )
             raise CatalogError(message)
         previous = version
@@ -298,9 +344,10 @@ def _validate_versions(policy_id: str, versions: list[PolicyVersion]) -> None:
 
 def load_catalog(directory: Path = CATALOG_DIR) -> Catalog:
     companies = _load_companies(directory / "companies.json")
-    employees, dependents = _load_people(directory / "people.json")
-    policies = _load_policies(directory)
-    _validate(companies, employees, dependents, policies)
+    employees, dependents = _load_people_files(companies, directory)
+    policies = {
+        company_id: _load_policies(company_id, directory) for company_id in companies
+    }
     return Catalog(
         companies=companies,
         employees=employees,

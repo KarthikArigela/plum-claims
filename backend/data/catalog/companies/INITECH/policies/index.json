@@ -1,0 +1,12 @@
+{
+  "company_id": "INITECH",
+  "versions": [
+    {
+      "policy_id": "PLUM_GHI_PREMIUM_2024",
+      "version": "2024-04_2025-03_e0",
+      "effective_from": "01-04-2024",
+      "effective_to": "31-03-2025",
+      "file": "2024-04_2025-03_e0.json"
+    }
+  ]
+}

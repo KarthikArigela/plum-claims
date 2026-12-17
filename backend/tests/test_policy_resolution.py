@@ -1,5 +1,8 @@
 import hashlib
+import json
+import shutil
 from datetime import date
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -167,7 +170,10 @@ def test_resolve_rejects_date_after_policy():
 
 @pytest.mark.parametrize(
     ("treatment_date", "version"),
-    [(date(2025, 3, 31), "v1"), (date(2025, 4, 1), "v2")],
+    [
+        (date(2025, 3, 31), "2024-04_2025-03_e0"),
+        (date(2025, 4, 1), "2025-04_2026-03_e0"),
+    ],
 )
 def test_resolve_pins_version_at_boundary(treatment_date: date, version: str):
     assert build_claim_policy_context(CATALOG, "EMP001", treatment_date).version == version
@@ -179,8 +185,40 @@ def test_resolve_selects_policy_from_employee_company():
     assert resolved.policy_id == "PLUM_GHI_PREMIUM_2024"
 
 
+def test_resolve_includes_company_id():
+    resolved = build_claim_policy_context(CATALOG, "EMP001", TREATMENT_DATE)
+
+    assert resolved.company_id == "TECHCORP"
+
+
 def test_resolve_hash_matches_policy_file_bytes():
     resolved = build_claim_policy_context(CATALOG, "EMP001", TREATMENT_DATE)
-    path = CATALOG_DIR / "policies" / "PLUM_GHI_2024" / "v1.json"
+    path = (
+        CATALOG_DIR
+        / "companies"
+        / "TECHCORP"
+        / "policies"
+        / "2024-04_2025-03_e0.json"
+    )
 
     assert resolved.content_hash == hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_inactive_company_is_kept_for_history_but_rejects_new_lookups(tmp_path: Path):
+    directory = tmp_path / "catalog"
+    shutil.copytree(CATALOG_DIR, directory)
+    path = directory / "companies.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["companies"][1]["active"] = False
+    path.write_text(json.dumps(data), encoding="utf-8")
+    catalog = load_catalog(directory)
+
+    assert catalog.get_version("INITECH", "2024-04_2025-03_e0") is not None
+
+    with pytest.raises(ResolutionError) as options_error:
+        get_patient_options(catalog, "EMP101")
+    assert options_error.value.code is ResolutionErrorCode.COMPANY_INACTIVE
+
+    with pytest.raises(ResolutionError) as context_error:
+        build_claim_policy_context(catalog, "EMP101", TREATMENT_DATE)
+    assert context_error.value.code is ResolutionErrorCode.COMPANY_INACTIVE

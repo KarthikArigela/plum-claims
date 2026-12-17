@@ -3,12 +3,12 @@
     {
       "company_id": "TECHCORP",
       "name": "TechCorp Solutions Pvt Ltd",
-      "policy_id": "PLUM_GHI_2024"
+      "active": true
     },
     {
       "company_id": "INITECH",
       "name": "Initech Systems Pvt Ltd",
-      "policy_id": "PLUM_GHI_PREMIUM_2024"
+      "active": true
     }
   ]
 }

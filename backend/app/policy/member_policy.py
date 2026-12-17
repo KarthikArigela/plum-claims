@@ -20,6 +20,7 @@ from app.policy.catalog import (
 
 class ResolutionErrorCode(StrEnum):
     EMPLOYEE_NOT_FOUND = "EMPLOYEE_NOT_FOUND"
+    COMPANY_INACTIVE = "COMPANY_INACTIVE"
     EMPLOYEE_NOT_ENROLLED = "EMPLOYEE_NOT_ENROLLED"
     TREATMENT_DATE_OUTSIDE_COVERAGE = "TREATMENT_DATE_OUTSIDE_COVERAGE"
     PATIENT_NOT_ELIGIBLE = "PATIENT_NOT_ELIGIBLE"
@@ -45,6 +46,7 @@ class CoveredPeople(BaseModel):
 
 
 class ClaimPolicyContext(BaseModel):
+    company_id: str
     policy_id: str
     version: str
     content_hash: str
@@ -55,8 +57,8 @@ class ClaimPolicyContext(BaseModel):
 
 def get_patient_options(catalog: Catalog, employee_id: str) -> CoveredPeople:
     employee = _require_employee(catalog, employee_id)
-    policy_id = catalog.companies[employee.company_id].policy_id
-    covered = catalog.covered_relationships(policy_id)
+    _require_active_company(catalog, employee)
+    covered = catalog.covered_relationships(employee.company_id)
     employee_person = _employee_person(employee)
 
     eligible = [
@@ -79,15 +81,19 @@ def build_claim_policy_context(
     patient_id: str | None = None,
 ) -> ClaimPolicyContext:
     employee = _require_employee(catalog, employee_id)
+    _require_active_company(catalog, employee)
     _require_enrolled(employee, treatment_date)
 
-    policy_id = catalog.companies[employee.company_id].policy_id
-    version = catalog.version_on(policy_id, treatment_date)
+    version = catalog.version_on(employee.company_id, treatment_date)
     if version is None:
-        message = f"No policy version covers {format_date(treatment_date)}"
+        message = (
+            f"No policy version covers {format_date(treatment_date)} "
+            f"for company {employee.company_id}"
+        )
         raise ResolutionError(ResolutionErrorCode.TREATMENT_DATE_OUTSIDE_COVERAGE, message)
 
     return ClaimPolicyContext(
+        company_id=version.company_id,
         policy_id=version.policy_id,
         version=version.version,
         content_hash=version.content_hash,
@@ -103,6 +109,13 @@ def _require_employee(catalog: Catalog, employee_id: str) -> EmployeeRecord:
         message = f"Unknown employee: {employee_id}"
         raise ResolutionError(ResolutionErrorCode.EMPLOYEE_NOT_FOUND, message)
     return employee
+
+
+def _require_active_company(catalog: Catalog, employee: EmployeeRecord) -> None:
+    company = catalog.companies[employee.company_id]
+    if not company.active:
+        message = f"Company {company.company_id} is inactive"
+        raise ResolutionError(ResolutionErrorCode.COMPANY_INACTIVE, message)
 
 
 def _require_enrolled(employee: EmployeeRecord, treatment_date: date) -> None:
