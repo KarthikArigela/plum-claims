@@ -6,7 +6,6 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.dates import AppDate, format_date
 from app.policy.catalog import (
     RELATIONSHIP_COVERAGE_KEY,
     RELATIONSHIP_ORDER,
@@ -37,7 +36,7 @@ class CoveredPerson(BaseModel):
     name: str
     relationship: Relationship
     kind: Literal["EMPLOYEE", "DEPENDENT"]
-    date_of_birth: AppDate
+    date_of_birth: date
 
 
 class CoveredPeople(BaseModel):
@@ -50,7 +49,7 @@ class ClaimPolicyContext(BaseModel):
     policy_id: str
     version: str
     content_hash: str
-    treatment_date: AppDate
+    treatment_date: date
     employee: CoveredPerson
     patient: CoveredPerson
 
@@ -87,7 +86,7 @@ def build_claim_policy_context(
     version = catalog.version_on(employee.company_id, treatment_date)
     if version is None:
         message = (
-            f"No policy version covers {format_date(treatment_date)} "
+            f"No policy version covers {treatment_date.isoformat()} "
             f"for company {employee.company_id}"
         )
         raise ResolutionError(ResolutionErrorCode.TREATMENT_DATE_OUTSIDE_COVERAGE, message)
@@ -124,7 +123,7 @@ def _require_enrolled(employee: EmployeeRecord, treatment_date: date) -> None:
     )
     if not_enrolled:
         message = (
-            f"Employee {employee.employee_id} is not enrolled on {format_date(treatment_date)}"
+            f"Employee {employee.employee_id} is not enrolled on {treatment_date.isoformat()}"
         )
         raise ResolutionError(ResolutionErrorCode.EMPLOYEE_NOT_ENROLLED, message)
 

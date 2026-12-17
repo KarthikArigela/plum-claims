@@ -48,17 +48,17 @@ def test_loads_supplied_catalog():
     assert catalog.policies["TECHCORP"][0].content_hash
 
 
-def test_parses_dd_mm_yyyy_dates():
+def test_parses_iso_dates():
     catalog = load_catalog()
 
     assert catalog.employees["EMP001"].date_of_birth == date(1985, 3, 15)
 
 
-def test_rejects_iso_dates(tmp_path: Path):
+def test_rejects_dd_mm_yyyy_dates(tmp_path: Path):
     directory = catalog_copy(tmp_path)
 
     def mutate(data):
-        data["employees"][0]["date_of_birth"] = "1985-03-15"
+        data["employees"][0]["date_of_birth"] = "15-03-1985"
 
     update_json(people_path(directory, TECHCORP), mutate)
 
@@ -75,7 +75,7 @@ def test_rejects_dangling_dependent(tmp_path: Path):
                 "person_id": "DEP999",
                 "primary_employee_id": "EMP999",
                 "name": "Ghost Person",
-                "date_of_birth": "01-01-2000",
+                "date_of_birth": "2000-01-01",
                 "relationship": "SON",
             }
         )
@@ -122,9 +122,9 @@ def test_rejects_duplicate_employee_across_company_files(tmp_path: Path):
             {
                 "employee_id": "EMP001",
                 "name": "Duplicate Employee",
-                "date_of_birth": "01-01-1990",
+                "date_of_birth": "1990-01-01",
                 "company_id": INITECH,
-                "enrolled_from": "01-04-2024",
+                "enrolled_from": "2024-04-01",
                 "enrolled_to": None,
             }
         )
@@ -144,7 +144,7 @@ def test_rejects_duplicate_person_across_company_files(tmp_path: Path):
                 "person_id": "DEP001",
                 "primary_employee_id": "EMP101",
                 "name": "Duplicate Person",
-                "date_of_birth": "01-01-1990",
+                "date_of_birth": "1990-01-01",
                 "relationship": "SPOUSE",
             }
         )
@@ -159,7 +159,7 @@ def test_rejects_overlapping_policy_versions(tmp_path: Path):
     directory = catalog_copy(tmp_path)
 
     def mutate(data):
-        data["versions"][1]["effective_from"] = "01-03-2025"
+        data["versions"][1]["effective_from"] = "2025-03-01"
 
     update_json(policy_index_path(directory, TECHCORP), mutate)
 

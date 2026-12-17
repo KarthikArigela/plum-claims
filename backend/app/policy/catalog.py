@@ -9,8 +9,6 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ValidationError, field_validator
 
-from app.dates import AppDate
-
 CATALOG_DIR = Path(__file__).resolve().parents[2] / "data" / "catalog"
 
 Relationship = Literal["SELF", "SPOUSE", "SON", "DAUGHTER", "FATHER", "MOTHER"]
@@ -45,10 +43,10 @@ class CompanyRecord(BaseModel):
 class EmployeeRecord(BaseModel):
     employee_id: str
     name: str
-    date_of_birth: AppDate
+    date_of_birth: date
     company_id: str
-    enrolled_from: AppDate
-    enrolled_to: AppDate | None = None
+    enrolled_from: date
+    enrolled_to: date | None = None
     # None in enrolled_to means still enrolled. A date is usually added if the
     # employee leaves the company or the employer unenrolls them from the policy.
 
@@ -57,11 +55,11 @@ class DependentRecord(BaseModel):
     person_id: str
     primary_employee_id: str
     name: str
-    date_of_birth: AppDate
+    date_of_birth: date
     relationship: Relationship
     active: bool = True
-    covered_from: AppDate | None = None
-    covered_to: AppDate | None = None
+    covered_from: date | None = None
+    covered_to: date | None = None
 
     @field_validator("relationship")
     @classmethod
@@ -74,8 +72,8 @@ class DependentRecord(BaseModel):
 class PolicyVersionRecord(BaseModel):
     policy_id: str
     version: str
-    effective_from: AppDate
-    effective_to: AppDate
+    effective_from: date
+    effective_to: date
     file: str
 
 
@@ -88,8 +86,8 @@ class PolicyVersion(BaseModel):
     company_id: str
     policy_id: str
     version: str
-    effective_from: AppDate
-    effective_to: AppDate
+    effective_from: date
+    effective_to: date
     terms: dict[str, Any]
     content_hash: str
     covered_relationships: tuple[str, ...]

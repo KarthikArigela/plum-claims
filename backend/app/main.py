@@ -1,3 +1,4 @@
+from datetime import date
 from http import HTTPStatus
 
 from fastapi import FastAPI, HTTPException
@@ -5,7 +6,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.dates import AppDate
 from app.db.session import check_database
 from app.policy.catalog import load_catalog
 from app.policy.member_policy import (
@@ -30,7 +30,7 @@ app.add_middleware(
 class ClaimPreview(BaseModel):
     employee_id: str = Field(min_length=1)
     patient_name: str = Field(min_length=1)
-    treatment_date: AppDate
+    treatment_date: date
 
 @app.post("/claims/preview")
 def preview_claim(claim: ClaimPreview):

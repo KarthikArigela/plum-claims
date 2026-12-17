@@ -13,7 +13,7 @@ def test_covered_people_endpoint():
     assert response.status_code == HTTPStatus.OK
     body = response.json()
     assert body["employee"]["person_id"] == "EMP001"
-    assert body["employee"]["date_of_birth"] == "15-03-1985"
+    assert body["employee"]["date_of_birth"] == "1985-03-15"
     assert [person["person_id"] for person in body["patients"]] == [
         "EMP001",
         "DEP001",
