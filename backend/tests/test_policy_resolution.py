@@ -46,6 +46,7 @@ def test_covered_person_rejects_unknown_relationship():
             relationship="COUSIN",
             kind="DEPENDENT",
             date_of_birth=date(2000, 1, 1),
+            gender="OTHER",
         )
 
 
@@ -88,6 +89,7 @@ def test_resolve_defaults_patient_to_employee():
 
     assert resolved.patient.person_id == "EMP001"
     assert resolved.patient.kind == "EMPLOYEE"
+    assert resolved.patient.gender == "MALE"
 
 
 def test_resolve_accepts_spouse():

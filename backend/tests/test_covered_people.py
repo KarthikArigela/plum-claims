@@ -14,6 +14,7 @@ def test_covered_people_endpoint():
     body = response.json()
     assert body["employee"]["person_id"] == "EMP001"
     assert body["employee"]["date_of_birth"] == "1985-03-15"
+    assert body["employee"]["gender"] == "MALE"
     assert [person["person_id"] for person in body["patients"]] == [
         "EMP001",
         "DEP001",

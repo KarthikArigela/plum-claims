@@ -43,6 +43,7 @@ def test_loads_supplied_catalog():
     catalog = load_catalog()
 
     assert "EMP001" in catalog.employees
+    assert catalog.employees["EMP001"].gender == "MALE"
     assert catalog.companies["TECHCORP"].active is True
     assert catalog.policies["TECHCORP"][0].policy_id == "PLUM_GHI_2024"
     assert catalog.policies["TECHCORP"][0].content_hash
@@ -66,6 +67,19 @@ def test_rejects_dd_mm_yyyy_dates(tmp_path: Path):
         load_catalog(directory)
 
 
+@pytest.mark.parametrize("gender", ["M", "F", "male", "UNKNOWN"])
+def test_rejects_invalid_gender(tmp_path: Path, gender: str):
+    directory = catalog_copy(tmp_path)
+
+    def mutate(data):
+        data["employees"][0]["gender"] = gender
+
+    update_json(people_path(directory, TECHCORP), mutate)
+
+    with pytest.raises(CatalogError):
+        load_catalog(directory)
+
+
 def test_rejects_dangling_dependent(tmp_path: Path):
     directory = catalog_copy(tmp_path)
 
@@ -76,6 +90,7 @@ def test_rejects_dangling_dependent(tmp_path: Path):
                 "primary_employee_id": "EMP999",
                 "name": "Ghost Person",
                 "date_of_birth": "2000-01-01",
+                "gender": "OTHER",
                 "relationship": "SON",
             }
         )
@@ -123,6 +138,7 @@ def test_rejects_duplicate_employee_across_company_files(tmp_path: Path):
                 "employee_id": "EMP001",
                 "name": "Duplicate Employee",
                 "date_of_birth": "1990-01-01",
+                "gender": "OTHER",
                 "company_id": INITECH,
                 "enrolled_from": "2024-04-01",
                 "enrolled_to": None,
@@ -145,6 +161,7 @@ def test_rejects_duplicate_person_across_company_files(tmp_path: Path):
                 "primary_employee_id": "EMP101",
                 "name": "Duplicate Person",
                 "date_of_birth": "1990-01-01",
+                "gender": "OTHER",
                 "relationship": "SPOUSE",
             }
         )
@@ -162,6 +179,63 @@ def test_rejects_overlapping_policy_versions(tmp_path: Path):
         data["versions"][1]["effective_from"] = "2025-03-01"
 
     update_json(policy_index_path(directory, TECHCORP), mutate)
+
+    with pytest.raises(CatalogError):
+        load_catalog(directory)
+
+
+def test_rejects_inverted_enrollment_window(tmp_path: Path):
+    directory = catalog_copy(tmp_path)
+
+    def mutate(data):
+        data["employees"][0]["enrolled_to"] = "2024-03-31"
+
+    update_json(people_path(directory, TECHCORP), mutate)
+
+    with pytest.raises(CatalogError):
+        load_catalog(directory)
+
+
+def test_rejects_inverted_coverage_window(tmp_path: Path):
+    directory = catalog_copy(tmp_path)
+
+    def mutate(data):
+        data["dependents"][-1]["covered_to"] = "2024-10-31"
+
+    update_json(people_path(directory, TECHCORP), mutate)
+
+    with pytest.raises(CatalogError):
+        load_catalog(directory)
+
+
+@pytest.mark.parametrize(
+    "relationships",
+    [
+        ["SELF", "SPOUSE", "COUSINS"],
+        ["SELF", "SPOUSE", "SPOUSE"],
+    ],
+)
+def test_rejects_invalid_covered_relationships(
+    tmp_path: Path, relationships: list[str]
+):
+    directory = catalog_copy(tmp_path)
+
+    def mutate(data):
+        data["coverage"]["family_floater"]["covered_relationships"] = relationships
+
+    update_json(policy_terms_path(directory, TECHCORP, TECHCORP_V1), mutate)
+
+    with pytest.raises(CatalogError):
+        load_catalog(directory)
+
+
+def test_rejects_unknown_catalog_attribute(tmp_path: Path):
+    directory = catalog_copy(tmp_path)
+
+    def mutate(data):
+        data["employees"][0]["enrolled_form"] = "2024-04-01"
+
+    update_json(people_path(directory, TECHCORP), mutate)
 
     with pytest.raises(CatalogError):
         load_catalog(directory)

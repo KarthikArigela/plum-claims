@@ -7,9 +7,11 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, model_validator
 
 CATALOG_DIR = Path(__file__).resolve().parents[2] / "data" / "catalog"
+
+Gender = Literal["MALE", "FEMALE", "OTHER"]
 
 Relationship = Literal["SELF", "SPOUSE", "SON", "DAUGHTER", "FATHER", "MOTHER"]
 
@@ -22,7 +24,7 @@ RELATIONSHIP_COVERAGE_KEY: dict[Relationship, str] = {
     "MOTHER": "PARENTS",
 }
 
-RELATIONSHIP_ORDER: dict[str, int] = {
+COVERED_RELATIONSHIP_ORDER: dict[str, int] = {
     "SELF": 0,
     "SPOUSE": 1,
     "CHILDREN": 2,
@@ -39,16 +41,28 @@ class CompanyRecord(BaseModel):
     name: str
     active: bool = True
 
+    model_config = ConfigDict(extra="forbid")
+
 
 class EmployeeRecord(BaseModel):
     employee_id: str
     name: str
     date_of_birth: date
+    gender: Gender
     company_id: str
     enrolled_from: date
     enrolled_to: date | None = None
     # None in enrolled_to means still enrolled. A date is usually added if the
     # employee leaves the company or the employer unenrolls them from the policy.
+
+    model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="after")
+    def reject_inverted_enrollment_window(self) -> EmployeeRecord:
+        if self.enrolled_to is not None and self.enrolled_from > self.enrolled_to:
+            message = "enrolled_to must not precede enrolled_from"
+            raise ValueError(message)
+        return self
 
 
 class DependentRecord(BaseModel):
@@ -56,10 +70,13 @@ class DependentRecord(BaseModel):
     primary_employee_id: str
     name: str
     date_of_birth: date
+    gender: Gender
     relationship: Relationship
     active: bool = True
     covered_from: date | None = None
     covered_to: date | None = None
+
+    model_config = ConfigDict(extra="forbid")
 
     @field_validator("relationship")
     @classmethod
@@ -67,6 +84,17 @@ class DependentRecord(BaseModel):
         if value == "SELF":
             raise ValueError
         return value
+
+    @model_validator(mode="after")
+    def reject_inverted_coverage_window(self) -> DependentRecord:
+        if (
+            self.covered_from is not None
+            and self.covered_to is not None
+            and self.covered_from > self.covered_to
+        ):
+            message = "covered_to must not precede covered_from"
+            raise ValueError(message)
+        return self
 
 
 class PolicyVersionRecord(BaseModel):
@@ -76,10 +104,14 @@ class PolicyVersionRecord(BaseModel):
     effective_to: date
     file: str
 
+    model_config = ConfigDict(extra="forbid")
+
 
 class PolicyIndex(BaseModel):
     company_id: str
     versions: list[PolicyVersionRecord]
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class PolicyVersion(BaseModel):
@@ -308,6 +340,19 @@ def _covered_relationships(terms: dict[str, Any], path: Path) -> tuple[str, ...]
 
     if not isinstance(values, list) or not values:
         message = f"covered_relationships must be a non-empty list in {path}"
+        raise CatalogError(message)
+
+    invalid = [
+        value
+        for value in values
+        if not isinstance(value, str) or value not in COVERED_RELATIONSHIP_ORDER
+    ]
+    if invalid:
+        listed = ", ".join(str(value) for value in invalid)
+        message = f"Invalid covered_relationships values in {path}: {listed}"
+        raise CatalogError(message)
+    if len(set(values)) != len(values):
+        message = f"Duplicate covered_relationships values in {path}"
         raise CatalogError(message)
     return tuple(str(value) for value in values)
 

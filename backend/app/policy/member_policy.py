@@ -7,11 +7,12 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.policy.catalog import (
+    COVERED_RELATIONSHIP_ORDER,
     RELATIONSHIP_COVERAGE_KEY,
-    RELATIONSHIP_ORDER,
     Catalog,
     DependentRecord,
     EmployeeRecord,
+    Gender,
     PolicyVersion,
     Relationship,
 )
@@ -37,6 +38,7 @@ class CoveredPerson(BaseModel):
     relationship: Relationship
     kind: Literal["EMPLOYEE", "DEPENDENT"]
     date_of_birth: date
+    gender: Gender
 
 
 class CoveredPeople(BaseModel):
@@ -171,7 +173,11 @@ def _covered_on(dependent: DependentRecord, version: PolicyVersion, on: date) ->
 
 def _dependent_sort_key(dependent: DependentRecord) -> tuple[int, date, str]:
     coverage_key = RELATIONSHIP_COVERAGE_KEY[dependent.relationship]
-    return (RELATIONSHIP_ORDER[coverage_key], dependent.date_of_birth, dependent.name)
+    return (
+        COVERED_RELATIONSHIP_ORDER[coverage_key],
+        dependent.date_of_birth,
+        dependent.name,
+    )
 
 
 def _employee_person(employee: EmployeeRecord) -> CoveredPerson:
@@ -181,6 +187,7 @@ def _employee_person(employee: EmployeeRecord) -> CoveredPerson:
         relationship="SELF",
         kind="EMPLOYEE",
         date_of_birth=employee.date_of_birth,
+        gender=employee.gender,
     )
 
 
@@ -191,4 +198,5 @@ def _dependent_person(dependent: DependentRecord) -> CoveredPerson:
         relationship=dependent.relationship,
         kind="DEPENDENT",
         date_of_birth=dependent.date_of_birth,
+        gender=dependent.gender,
     )
