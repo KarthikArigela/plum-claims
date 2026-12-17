@@ -1,0 +1,69 @@
+{
+  "employees": [
+    {
+      "employee_id": "EMP101",
+      "name": "Aarav Mehta",
+      "date_of_birth": "1988-02-17",
+      "gender": "MALE",
+      "company_id": "INITECH",
+      "enrolled_from": "2024-04-01",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP102",
+      "name": "Neha Kulkarni",
+      "date_of_birth": "1991-10-09",
+      "gender": "FEMALE",
+      "company_id": "INITECH",
+      "enrolled_from": "2024-06-01",
+      "enrolled_to": null
+    }
+  ],
+  "dependents": [
+    {
+      "person_id": "DEP101",
+      "primary_employee_id": "EMP101",
+      "name": "Diya Mehta",
+      "date_of_birth": "1990-12-02",
+      "gender": "FEMALE",
+      "relationship": "SPOUSE",
+      "active": true
+    },
+    {
+      "person_id": "DEP102",
+      "primary_employee_id": "EMP101",
+      "name": "Kabir Mehta",
+      "date_of_birth": "2016-06-11",
+      "gender": "MALE",
+      "relationship": "SON",
+      "active": true
+    },
+    {
+      "person_id": "DEP103",
+      "primary_employee_id": "EMP101",
+      "name": "Ira Mehta",
+      "date_of_birth": "2019-03-25",
+      "gender": "FEMALE",
+      "relationship": "DAUGHTER",
+      "active": true
+    },
+    {
+      "person_id": "DEP104",
+      "primary_employee_id": "EMP101",
+      "name": "Ramesh Mehta",
+      "date_of_birth": "1962-07-08",
+      "gender": "MALE",
+      "relationship": "FATHER",
+      "active": true
+    },
+    {
+      "person_id": "DEP105",
+      "primary_employee_id": "EMP101",
+      "name": "Savitri Mehta",
+      "date_of_birth": "1965-11-30",
+      "gender": "FEMALE",
+      "relationship": "MOTHER",
+      "active": false
+    }
+  ]
+}

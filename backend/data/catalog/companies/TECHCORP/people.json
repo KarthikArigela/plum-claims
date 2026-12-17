@@ -1,0 +1,152 @@
+{
+  "employees": [
+    {
+      "employee_id": "EMP001",
+      "name": "Rajesh Kumar",
+      "date_of_birth": "1985-03-15",
+      "gender": "MALE",
+      "company_id": "TECHCORP",
+      "enrolled_from": "2024-04-01",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP002",
+      "name": "Priya Singh",
+      "date_of_birth": "1990-07-22",
+      "gender": "FEMALE",
+      "company_id": "TECHCORP",
+      "enrolled_from": "2024-04-01",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP003",
+      "name": "Amit Verma",
+      "date_of_birth": "1988-11-05",
+      "gender": "MALE",
+      "company_id": "TECHCORP",
+      "enrolled_from": "2024-04-01",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP004",
+      "name": "Sneha Reddy",
+      "date_of_birth": "1992-02-28",
+      "gender": "FEMALE",
+      "company_id": "TECHCORP",
+      "enrolled_from": "2024-04-01",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP005",
+      "name": "Vikram Joshi",
+      "date_of_birth": "1979-09-10",
+      "gender": "MALE",
+      "company_id": "TECHCORP",
+      "enrolled_from": "2024-09-01",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP006",
+      "name": "Kavita Nair",
+      "date_of_birth": "1983-06-18",
+      "gender": "FEMALE",
+      "company_id": "TECHCORP",
+      "enrolled_from": "2024-04-01",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP007",
+      "name": "Suresh Patil",
+      "date_of_birth": "1975-12-30",
+      "gender": "MALE",
+      "company_id": "TECHCORP",
+      "enrolled_from": "2024-04-01",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP008",
+      "name": "Ravi Menon",
+      "date_of_birth": "1987-04-14",
+      "gender": "MALE",
+      "company_id": "TECHCORP",
+      "enrolled_from": "2024-04-01",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP009",
+      "name": "Anita Desai",
+      "date_of_birth": "1993-08-25",
+      "gender": "FEMALE",
+      "company_id": "TECHCORP",
+      "enrolled_from": "2024-04-01",
+      "enrolled_to": null
+    },
+    {
+      "employee_id": "EMP010",
+      "name": "Deepak Shah",
+      "date_of_birth": "1980-01-07",
+      "gender": "MALE",
+      "company_id": "TECHCORP",
+      "enrolled_from": "2024-04-01",
+      "enrolled_to": null
+    }
+  ],
+  "dependents": [
+    {
+      "person_id": "DEP001",
+      "primary_employee_id": "EMP001",
+      "name": "Sunita Kumar",
+      "date_of_birth": "1987-05-20",
+      "gender": "FEMALE",
+      "relationship": "SPOUSE",
+      "active": true
+    },
+    {
+      "person_id": "DEP002",
+      "primary_employee_id": "EMP001",
+      "name": "Arjun Kumar",
+      "date_of_birth": "2015-08-12",
+      "gender": "MALE",
+      "relationship": "SON",
+      "active": true
+    },
+    {
+      "person_id": "DEP003",
+      "primary_employee_id": "EMP003",
+      "name": "Mahesh Verma",
+      "date_of_birth": "1958-01-20",
+      "gender": "MALE",
+      "relationship": "FATHER",
+      "active": true
+    },
+    {
+      "person_id": "DEP004",
+      "primary_employee_id": "EMP007",
+      "name": "Lata Patil",
+      "date_of_birth": "1978-08-14",
+      "gender": "FEMALE",
+      "relationship": "SPOUSE",
+      "active": true
+    },
+    {
+      "person_id": "DEP005",
+      "primary_employee_id": "EMP007",
+      "name": "Rohan Patil",
+      "date_of_birth": "2010-02-03",
+      "gender": "MALE",
+      "relationship": "SON",
+      "active": true
+    },
+    {
+      "person_id": "DEP006",
+      "primary_employee_id": "EMP010",
+      "name": "Nisha Shah",
+      "date_of_birth": "1983-09-19",
+      "gender": "FEMALE",
+      "relationship": "SPOUSE",
+      "active": true,
+      "covered_from": "2024-11-01",
+      "covered_to": null
+    }
+  ]
+}

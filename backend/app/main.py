@@ -1,4 +1,5 @@
 from datetime import date
+from http import HTTPStatus
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -6,8 +7,17 @@ from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.db.session import check_database
+from app.policy.catalog import load_catalog
+from app.policy.member_policy import (
+    CoveredPeople,
+    ResolutionError,
+    ResolutionErrorCode,
+    get_patient_options,
+)
 
 app = FastAPI(title="Plum Claims API")
+
+catalog = load_catalog()
 
 # Local CORS configuration
 app.add_middleware(
@@ -43,3 +53,19 @@ async def readiness():
         raise HTTPException(status_code=503, detail="Database unavailable")
 
     return {"status": "ready"}
+
+@app.get("/employees/{employee_id}/covered-people", response_model=CoveredPeople)
+def get_covered_people(employee_id: str) -> CoveredPeople:
+    try:
+        return get_patient_options(catalog, employee_id)
+    except ResolutionError as exc:
+        status_code = (
+            HTTPStatus.NOT_FOUND
+            if exc.code is ResolutionErrorCode.EMPLOYEE_NOT_FOUND
+            else HTTPStatus.UNPROCESSABLE_ENTITY
+        )
+        raise HTTPException(
+            status_code=status_code,
+            detail={"code": exc.code.value, "message": str(exc)},
+        ) from exc
+

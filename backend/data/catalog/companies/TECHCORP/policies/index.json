@@ -1,0 +1,19 @@
+{
+  "company_id": "TECHCORP",
+  "versions": [
+    {
+      "policy_id": "PLUM_GHI_2024",
+      "version": "2024-04_2025-03_e0",
+      "effective_from": "2024-04-01",
+      "effective_to": "2025-03-31",
+      "file": "2024-04_2025-03_e0.json"
+    },
+    {
+      "policy_id": "PLUM_GHI_2025",
+      "version": "2025-04_2026-03_e0",
+      "effective_from": "2025-04-01",
+      "effective_to": "2026-03-31",
+      "file": "2025-04_2026-03_e0.json"
+    }
+  ]
+}

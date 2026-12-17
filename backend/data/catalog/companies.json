@@ -1,0 +1,14 @@
+{
+  "companies": [
+    {
+      "company_id": "TECHCORP",
+      "name": "TechCorp Solutions Pvt Ltd",
+      "active": true
+    },
+    {
+      "company_id": "INITECH",
+      "name": "Initech Systems Pvt Ltd",
+      "active": true
+    }
+  ]
+}
