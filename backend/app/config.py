@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
@@ -12,10 +13,31 @@ class Settings(BaseSettings):
     postgres_password: str | None = None
     postgres_db: str | None = None
 
+    document_storage_root: Path = REPOSITORY_ROOT / "storage" / "claim-documents"
+    max_document_files: int = Field(default=10, gt=0)
+    max_document_file_bytes: int = Field(default=20 * 1024 * 1024, gt=0)
+    max_document_total_bytes: int = Field(default=50 * 1024 * 1024, gt=0)
+    max_document_total_pages: int = Field(default=50, gt=0)
+    rate_limit_ip_per_minute: int = Field(default=5, gt=0)
+    rate_limit_employee_per_minute: int = Field(default=3, gt=0)
+
     model_config = SettingsConfigDict(
         env_file=REPOSITORY_ROOT / ".env",
         extra="ignore",
     )
 
+    @field_validator("document_storage_root")
+    @classmethod
+    def resolve_storage_root(cls, value: Path) -> Path:
+        if value.is_absolute():
+            return value
+        return (REPOSITORY_ROOT / value).resolve()
+
+    @model_validator(mode="after")
+    def validate_upload_totals(self) -> Settings:
+        if self.max_document_file_bytes > self.max_document_total_bytes:
+            message = "max_document_file_bytes must not exceed max_document_total_bytes"
+            raise ValueError(message)
+        return self
 
 settings =  Settings()
