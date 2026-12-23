@@ -17,15 +17,16 @@ Copy-Item .env.example .env
 docker compose up -d
 ```
 
-Install backend dependencies and start the API:
+Install backend dependencies, apply database migrations, and start the API:
 
 ```powershell
 cd backend
 uv sync --dev
+uv run alembic upgrade head
 uv run uvicorn app.main:app --reload
 ```
 
-The API is available at <http://127.0.0.1:8000>. Without `uv`, install the project with `python -m pip install -e ".[dev]"` and run `python -m uvicorn app.main:app --reload`.
+The API is available at <http://127.0.0.1:8000>. Without `uv`, install the project with `python -m pip install -e ".[dev]"`, run `python -m alembic upgrade head`, and run `python -m uvicorn app.main:app --reload`.
 
 ### API Documentation
 
@@ -55,3 +56,5 @@ uv run pytest --cov=app
 # Run specific test file
 uv run pytest tests/test_health.py -v
 ```
+
+Database tests use the configured local PostgreSQL server and create an isolated temporary database that is removed afterward. The configured role must be allowed to create databases.
