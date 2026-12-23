@@ -125,5 +125,15 @@ class ErrorResponse(BaseModel):
     message: str = Field(min_length=1)
 
 
+class ClaimSubmissionError(Exception):
+    def __init__(self, code: ClaimErrorCode, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+    def to_response(self) -> ErrorResponse:
+        return ErrorResponse(code=self.code, message=self.message)
+
+
 def http_status_for(code: ErrorCode) -> HTTPStatus:
     return ERROR_HTTP_STATUS[code]

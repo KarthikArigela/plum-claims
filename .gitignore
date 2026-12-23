@@ -25,6 +25,9 @@ htmlcov/
 .env.*
 !.env.example
 
+# Local document storage
+storage/
+
 # Local Archive & Legacy
 .old/
 node_modules/

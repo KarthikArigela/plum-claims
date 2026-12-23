@@ -18,6 +18,7 @@ from app.db.session import (
     create_database_engine,
     create_session_factory,
 )
+from app.storage import LocalDocumentStorage
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 
@@ -106,3 +107,8 @@ async def db_session(db_engine: AsyncEngine):
     factory = create_session_factory(db_engine)
     async with factory() as session:
         yield session
+
+
+@pytest.fixture
+def document_storage(tmp_path: Path) -> LocalDocumentStorage:
+    return LocalDocumentStorage(tmp_path / "claim-documents")
