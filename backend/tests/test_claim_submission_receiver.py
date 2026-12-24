@@ -12,11 +12,11 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.requests import Request
 
-from app.claims.contracts import ClaimErrorCode, ClaimSubmissionError
-from app.claims.intake import ingest_claim_submission
-from app.config import Settings
-from app.db.models import UploadAttempt
-from app.storage import LocalDocumentStorage
+from app.app_settings import Settings
+from app.claims.claim_contracts import ClaimErrorCode, ClaimSubmissionError
+from app.claims.claim_submission_receiver import ingest_claim_submission
+from app.db.db_tables import UploadAttempt
+from app.document_storage import LocalDocumentStorage
 
 BOUNDARY = "plum-test-boundary"
 MAX_FILES = 3

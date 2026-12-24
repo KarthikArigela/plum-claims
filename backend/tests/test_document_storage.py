@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from app.storage import LocalDocumentStorage, StoragePathError
+from app.document_storage import LocalDocumentStorage, StoragePathError
 
 TEST_FILE_KEY = "uploads/attempt-1/documents/document-1"
 SIBLING_FILE_KEY = "uploads/attempt-2/documents/document-2"

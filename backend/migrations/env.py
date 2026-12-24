@@ -8,15 +8,15 @@ from sqlalchemy import pool
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.db import models
-from app.db.session import build_database_url
+from app.db import db_tables
+from app.db.db_connection import build_database_url
 
 config = context.config
 
 if config.config_file_name is not None and config.get_section("loggers"):
     fileConfig(config.config_file_name)
 
-target_metadata = models.SQLModel.metadata
+target_metadata = db_tables.SQLModel.metadata
 
 
 def get_database_url():

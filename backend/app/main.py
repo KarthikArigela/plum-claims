@@ -5,10 +5,10 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from app.config import settings
-from app.db.session import check_database
-from app.policy.catalog import load_catalog
-from app.policy.member_policy import (
+from app.app_settings import settings
+from app.db.db_connection import check_database
+from app.policy.policy_catalog import load_catalog
+from app.policy.policy_resolution import (
     CoveredPeople,
     ResolutionError,
     ResolutionErrorCode,

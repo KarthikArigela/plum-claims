@@ -12,13 +12,13 @@ from sqlalchemy import text
 from sqlalchemy.engine import URL
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.config import settings
-from app.db.session import (
+from app.app_settings import settings
+from app.db.db_connection import (
     build_database_url,
     create_database_engine,
     create_session_factory,
 )
-from app.storage import LocalDocumentStorage
+from app.document_storage import LocalDocumentStorage
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 

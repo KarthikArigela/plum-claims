@@ -13,22 +13,22 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
-from app.claims.contracts import (
+from app.app_settings import Settings
+from app.claims.claim_contracts import (
     ClaimErrorCode,
     ClaimStatus,
     ClaimSubmissionError,
 )
-from app.claims.intake import StagedClaimSubmission, ingest_claim_submission
-from app.claims.persistence import persist_claim_submission
-from app.config import Settings
-from app.db.models import Claim, ClaimEvent, Document, UploadAttempt
-from app.policy.catalog import load_catalog
-from app.policy.member_policy import (
+from app.claims.claim_submission_receiver import StagedClaimSubmission, ingest_claim_submission
+from app.claims.claim_submission_saver import persist_claim_submission
+from app.db.db_tables import Claim, ClaimEvent, Document, UploadAttempt
+from app.document_storage import LocalDocumentStorage
+from app.policy.policy_catalog import load_catalog
+from app.policy.policy_resolution import (
     ResolutionError,
     ResolutionErrorCode,
     build_claim_policy_context,
 )
-from app.storage import LocalDocumentStorage
 
 CATALOG = load_catalog()
 BOUNDARY = "plum-persistence-boundary"

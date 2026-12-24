@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.policy.catalog import (
+from app.policy.policy_catalog import (
     COVERED_RELATIONSHIP_ORDER,
     RELATIONSHIP_COVERAGE_KEY,
     Catalog,

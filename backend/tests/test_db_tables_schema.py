@@ -6,7 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.db.models import (
+from app.db.db_tables import (
     Claim,
     ClaimEvent,
     Document,

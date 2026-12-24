@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from app.policy.member_policy import ResolutionErrorCode
+from app.policy.policy_resolution import ResolutionErrorCode
 
 IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
 

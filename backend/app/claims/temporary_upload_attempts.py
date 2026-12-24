@@ -8,9 +8,9 @@ from uuid import UUID, uuid4
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.claims.contracts import ClaimErrorCode, ClaimSubmissionError
-from app.db.models import UploadAttempt, utc_now
-from app.storage import DocumentStorage
+from app.claims.claim_contracts import ClaimErrorCode, ClaimSubmissionError
+from app.db.db_tables import UploadAttempt, utc_now
+from app.document_storage import DocumentStorage
 
 UPLOAD_LEASE_DURATION = timedelta(minutes=5)
 MAX_DISPLAY_FILENAME_LENGTH = 512

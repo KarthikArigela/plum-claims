@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from app.policy.catalog import CATALOG_DIR, CatalogError, load_catalog
+from app.policy.policy_catalog import CATALOG_DIR, CatalogError, load_catalog
 
 TECHCORP = "TECHCORP"
 INITECH = "INITECH"

@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.config import REPOSITORY_ROOT, Settings
+from app.app_settings import REPOSITORY_ROOT, Settings
 
 SETTING_ENV_NAMES = (
     "DOCUMENT_STORAGE_ROOT",

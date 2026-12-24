@@ -5,7 +5,7 @@ import pymupdf
 import pytest
 from PIL import Image
 
-from app.claims.contracts import ClaimErrorCode, ClaimSubmissionError
+from app.claims.claim_contracts import ClaimErrorCode, ClaimSubmissionError
 from app.claims.document_validation import validate_document
 
 DEFAULT_MAX_PAGES = 50

@@ -5,23 +5,23 @@ from uuid import UUID, uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.claims.contracts import (
+from app.claims.claim_contracts import (
     ClaimErrorCode,
     ClaimStatus,
     ClaimSubmission,
     ClaimSubmissionError,
     ClaimSubmissionResponse,
 )
-from app.claims.intake import StagedClaimSubmission
-from app.claims.upload_staging import (
+from app.claims.claim_submission_receiver import StagedClaimSubmission
+from app.claims.temporary_upload_attempts import (
     SUBMISSION_UNAVAILABLE_MESSAGE,
     StagedDocument,
     abandon_upload_attempt,
 )
-from app.db.models import Claim, ClaimEvent, Document, UploadAttempt, utc_now
-from app.policy.catalog import Catalog, load_catalog
-from app.policy.member_policy import ResolutionError, build_claim_policy_context
-from app.storage import DocumentStorage
+from app.db.db_tables import Claim, ClaimEvent, Document, UploadAttempt, utc_now
+from app.document_storage import DocumentStorage
+from app.policy.policy_catalog import Catalog, load_catalog
+from app.policy.policy_resolution import ResolutionError, build_claim_policy_context
 
 PROMOTING_ATTEMPT_STATE = "PROMOTING"
 COMMITTED_ATTEMPT_STATE = "COMMITTED"

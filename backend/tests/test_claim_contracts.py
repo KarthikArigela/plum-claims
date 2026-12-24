@@ -5,7 +5,7 @@ from uuid import UUID
 import pytest
 from pydantic import ValidationError
 
-from app.claims.contracts import (
+from app.claims.claim_contracts import (
     ERROR_HTTP_STATUS,
     ClaimCategory,
     ClaimErrorCode,
@@ -17,7 +17,7 @@ from app.claims.contracts import (
     ErrorResponse,
     http_status_for,
 )
-from app.policy.member_policy import ResolutionErrorCode
+from app.policy.policy_resolution import ResolutionErrorCode
 
 
 def valid_submission_payload(**overrides: object) -> dict[str, object]:

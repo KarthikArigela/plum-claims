@@ -1,8 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
-from app.config import Settings
-from app.db.session import DatabaseConfigurationError, build_database_url
+from app.app_settings import Settings
+from app.db.db_connection import DatabaseConfigurationError, build_database_url
 
 
 def test_database_url_encodes_credentials_and_uses_configured_database():

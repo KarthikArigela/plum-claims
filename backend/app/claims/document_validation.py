@@ -7,7 +7,7 @@ from io import BytesIO
 import pymupdf
 from PIL import Image, UnidentifiedImageError
 
-from app.claims.contracts import ClaimErrorCode, ClaimSubmissionError
+from app.claims.claim_contracts import ClaimErrorCode, ClaimSubmissionError
 
 PDF_MAGIC = b"%PDF-"
 JPEG_MAGIC = b"\xff\xd8\xff"

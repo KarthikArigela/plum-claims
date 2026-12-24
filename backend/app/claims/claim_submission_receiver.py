@@ -12,14 +12,15 @@ from python_multipart.multipart import END, MultipartParser, parse_options_heade
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import ClientDisconnect, Request
 
-from app.claims.contracts import (
+from app.app_settings import Settings, settings
+from app.claims.claim_contracts import (
     IDEMPOTENCY_KEY_HEADER,
     ClaimErrorCode,
     ClaimSubmission,
     ClaimSubmissionError,
 )
 from app.claims.document_validation import validate_document
-from app.claims.upload_staging import (
+from app.claims.temporary_upload_attempts import (
     SUBMISSION_UNAVAILABLE_MESSAGE,
     StagedDocument,
     StagedUpload,
@@ -28,9 +29,8 @@ from app.claims.upload_staging import (
     format_size_limit,
     normalize_display_filename,
 )
-from app.config import Settings, settings
-from app.db.models import UploadAttempt, utc_now
-from app.storage import DocumentStorage, DocumentWriter
+from app.db.db_tables import UploadAttempt, utc_now
+from app.document_storage import DocumentStorage, DocumentWriter
 
 if TYPE_CHECKING:
     from python_multipart.multipart import MultipartCallbacks

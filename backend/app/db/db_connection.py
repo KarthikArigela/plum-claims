@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from app.config import Settings, settings
+from app.app_settings import Settings, settings
 
 
 class DatabaseConfigurationError(RuntimeError):

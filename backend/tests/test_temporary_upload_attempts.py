@@ -4,12 +4,12 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
-from app.claims.upload_staging import (
+from app.claims.temporary_upload_attempts import (
     create_upload_attempt,
     reconcile_expired_upload_attempts,
 )
-from app.db.models import Claim, UploadAttempt
-from app.storage import LocalDocumentStorage
+from app.db.db_tables import Claim, UploadAttempt
+from app.document_storage import LocalDocumentStorage
 
 BASE_TIME = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
 SIMULATED_CLEANUP_FAILURE = "simulated cleanup failure"
