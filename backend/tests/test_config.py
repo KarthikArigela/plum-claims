@@ -11,6 +11,8 @@ SETTING_ENV_NAMES = (
     "MAX_DOCUMENT_FILE_BYTES",
     "MAX_DOCUMENT_TOTAL_BYTES",
     "MAX_DOCUMENT_TOTAL_PAGES",
+    "MAX_REQUEST_BODY_BYTES",
+    "MAX_FORM_FIELD_BYTES",
     "RATE_LIMIT_IP_PER_MINUTE",
     "RATE_LIMIT_EMPLOYEE_PER_MINUTE",
 )
@@ -29,6 +31,8 @@ DEFAULT_LIMITS = {
     "max_document_file_bytes": 20 * 1024 * 1024,
     "max_document_total_bytes": 50 * 1024 * 1024,
     "max_document_total_pages": 50,
+    "max_request_body_bytes": 52 * 1024 * 1024,
+    "max_form_field_bytes": 4096,
     "rate_limit_ip_per_minute": 5,
     "rate_limit_employee_per_minute": 3,
 }
@@ -38,6 +42,8 @@ OVERRIDDEN_LIMITS = {
     "max_document_file_bytes": 2000,
     "max_document_total_bytes": 8000,
     "max_document_total_pages": 12,
+    "max_request_body_bytes": 12000,
+    "max_form_field_bytes": 512,
     "rate_limit_ip_per_minute": 7,
     "rate_limit_employee_per_minute": 2,
 }
@@ -59,6 +65,8 @@ def test_submission_limits_can_be_overridden_by_environment(monkeypatch: pytest.
         MAX_DOCUMENT_FILE_BYTES="2000",
         MAX_DOCUMENT_TOTAL_BYTES="8000",
         MAX_DOCUMENT_TOTAL_PAGES="12",
+        MAX_REQUEST_BODY_BYTES="12000",
+        MAX_FORM_FIELD_BYTES="512",
         RATE_LIMIT_IP_PER_MINUTE="7",
         RATE_LIMIT_EMPLOYEE_PER_MINUTE="2",
     )
@@ -86,6 +94,8 @@ def test_absolute_storage_root_is_preserved(tmp_path: Path, monkeypatch: pytest.
         ("MAX_DOCUMENT_FILE_BYTES", "-1"),
         ("MAX_DOCUMENT_TOTAL_BYTES", "0"),
         ("MAX_DOCUMENT_TOTAL_PAGES", "0"),
+        ("MAX_REQUEST_BODY_BYTES", "0"),
+        ("MAX_FORM_FIELD_BYTES", "-1"),
         ("RATE_LIMIT_IP_PER_MINUTE", "0"),
         ("RATE_LIMIT_EMPLOYEE_PER_MINUTE", "-2"),
     ],
@@ -105,4 +115,16 @@ def test_single_file_limit_cannot_exceed_total_limit(monkeypatch: pytest.MonkeyP
             monkeypatch,
             MAX_DOCUMENT_FILE_BYTES="2000",
             MAX_DOCUMENT_TOTAL_BYTES="1000",
+        )
+
+
+def test_total_upload_limit_cannot_exceed_request_body_limit(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    with pytest.raises(ValidationError, match="max_request_body_bytes"):
+        make_settings(
+            monkeypatch,
+            MAX_DOCUMENT_FILE_BYTES="1000",
+            MAX_DOCUMENT_TOTAL_BYTES="8000",
+            MAX_REQUEST_BODY_BYTES="4000",
         )

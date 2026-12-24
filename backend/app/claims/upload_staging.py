@@ -20,6 +20,7 @@ UPLOAD_READ_CHUNK_BYTES = 1024 * 1024
 MAX_DISPLAY_FILENAME_LENGTH = 512
 BYTES_PER_MEGABYTE = 1024 * 1024
 BYTES_PER_KILOBYTE = 1024
+SUBMISSION_UNAVAILABLE_MESSAGE = "Claim submission is temporarily unavailable. Please try again."
 
 
 class UploadSource(Protocol):
@@ -51,7 +52,7 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-def _display_filename(filename: str | None) -> str:
+def normalize_display_filename(filename: str | None) -> str:
     if filename is None:
         message = "Each uploaded file must include a filename."
         raise ClaimSubmissionError(ClaimErrorCode.INVALID_REQUEST, message)
@@ -72,7 +73,7 @@ def _display_filename(filename: str | None) -> str:
     return name
 
 
-def _format_size_limit(size_bytes: int) -> str:
+def format_size_limit(size_bytes: int) -> str:
     if size_bytes % BYTES_PER_MEGABYTE == 0:
         return f"{size_bytes // BYTES_PER_MEGABYTE} MB"
     if size_bytes % BYTES_PER_KILOBYTE == 0:
@@ -97,14 +98,14 @@ async def _read_bounded(
         if next_file_size > max_file_bytes:
             message = (
                 "An uploaded file exceeds the "
-                f"{_format_size_limit(max_file_bytes)} per-file limit."
+                f"{format_size_limit(max_file_bytes)} per-file limit."
             )
             raise ClaimSubmissionError(ClaimErrorCode.UPLOAD_TOO_LARGE, message)
 
         if current_total_bytes + next_file_size > max_total_bytes:
             message = (
                 "The uploaded files exceed the "
-                f"{_format_size_limit(max_total_bytes)} total upload limit."
+                f"{format_size_limit(max_total_bytes)} total upload limit."
             )
             raise ClaimSubmissionError(ClaimErrorCode.UPLOAD_TOO_LARGE, message)
 
@@ -116,7 +117,7 @@ async def _rollback_quietly(session: AsyncSession) -> None:
         await session.rollback()
 
 
-async def _abandon_upload_attempt(
+async def abandon_upload_attempt(
     session: AsyncSession,
     storage: DocumentStorage,
     *,
@@ -143,6 +144,34 @@ async def _abandon_upload_attempt(
         await _rollback_quietly(session)
 
 
+async def create_upload_attempt(
+    session: AsyncSession,
+    *,
+    now: datetime | None = None,
+) -> UploadAttempt:
+    attempt_id = uuid4()
+    created_at = now or _utc_now()
+    attempt = UploadAttempt(
+        id=attempt_id,
+        state="ACTIVE",
+        claim_id=None,
+        storage_prefix=f"uploads/{attempt_id}",
+        lease_expires_at=created_at + UPLOAD_LEASE_DURATION,
+        created_at=created_at,
+        updated_at=created_at,
+    )
+    session.add(attempt)
+    try:
+        await session.commit()
+    except Exception as exc:
+        await _rollback_quietly(session)
+        raise ClaimSubmissionError(
+            ClaimErrorCode.SUBMISSION_UNAVAILABLE,
+            SUBMISSION_UNAVAILABLE_MESSAGE,
+        ) from exc
+    return attempt
+
+
 async def stage_document_uploads(
     session: AsyncSession,
     uploads: Sequence[UploadSource],
@@ -162,28 +191,8 @@ async def stage_document_uploads(
         )
         raise ClaimSubmissionError(ClaimErrorCode.TOO_MANY_DOCUMENTS, message)
 
-    filenames = [_display_filename(upload.filename) for upload in upload_list]
-    attempt_id = uuid4()
-    storage_prefix = f"uploads/{attempt_id}"
-    created_at = now or _utc_now()
-    lease_expires_at = created_at + UPLOAD_LEASE_DURATION
-    attempt = UploadAttempt(
-        id=attempt_id,
-        state="ACTIVE",
-        claim_id=None,
-        storage_prefix=storage_prefix,
-        lease_expires_at=lease_expires_at,
-        created_at=created_at,
-        updated_at=created_at,
-    )
-    session.add(attempt)
-    try:
-        await session.commit()
-    except Exception as exc:
-        await _rollback_quietly(session)
-        message = "Claim submission is temporarily unavailable. Please try again."
-        raise ClaimSubmissionError(ClaimErrorCode.SUBMISSION_UNAVAILABLE, message) from exc
-
+    filenames = [normalize_display_filename(upload.filename) for upload in upload_list]
+    attempt = await create_upload_attempt(session, now=now)
     staged_documents: list[StagedDocument] = []
     total_bytes = 0
     total_pages = 0
@@ -207,7 +216,7 @@ async def stage_document_uploads(
             )
             total_pages += metadata.page_count
 
-            storage_key = f"{storage_prefix}/documents/{uuid4()}"
+            storage_key = f"{attempt.storage_prefix}/documents/{uuid4()}"
             await storage.write(storage_key, content)
             staged_documents.append(
                 StagedDocument(
@@ -225,26 +234,28 @@ async def stage_document_uploads(
         attempt.updated_at = _utc_now()
         await session.commit()
     except ClaimSubmissionError:
-        await _abandon_upload_attempt(
+        await abandon_upload_attempt(
             session,
             storage,
-            attempt_id=attempt_id,
-            storage_prefix=storage_prefix,
+            attempt_id=attempt.id,
+            storage_prefix=attempt.storage_prefix,
         )
         raise
     except Exception as exc:
-        await _abandon_upload_attempt(
+        await abandon_upload_attempt(
             session,
             storage,
-            attempt_id=attempt_id,
-            storage_prefix=storage_prefix,
+            attempt_id=attempt.id,
+            storage_prefix=attempt.storage_prefix,
         )
-        message = "Claim submission is temporarily unavailable. Please try again."
-        raise ClaimSubmissionError(ClaimErrorCode.SUBMISSION_UNAVAILABLE, message) from exc
+        raise ClaimSubmissionError(
+            ClaimErrorCode.SUBMISSION_UNAVAILABLE,
+            SUBMISSION_UNAVAILABLE_MESSAGE,
+        ) from exc
 
     return StagedUpload(
-        attempt_id=attempt_id,
-        storage_prefix=storage_prefix,
+        attempt_id=attempt.id,
+        storage_prefix=attempt.storage_prefix,
         lease_expires_at=attempt.lease_expires_at,
         documents=tuple(staged_documents),
     )

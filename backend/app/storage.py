@@ -1,20 +1,34 @@
 import asyncio
+import contextlib
 import os
 import shutil
 from pathlib import Path
-from typing import Protocol
+from typing import BinaryIO, Protocol
 from uuid import uuid4
 
 INVALID_STORAGE_PATH_MESSAGE = "Document storage keys must be safe relative paths."
 ROOT_DELETE_MESSAGE = "The document storage root cannot be deleted as a prefix."
+WRITER_CLOSED_MESSAGE = "The document writer is already closed."
 
 
 class StoragePathError(ValueError):
     pass
 
 
+class DocumentWriter(Protocol):
+    async def write(self, content: bytes) -> None: ...
+
+    async def commit(self) -> None: ...
+
+    async def abort(self) -> None: ...
+
+
 class DocumentStorage(Protocol):
     async def write(self, key: str, content: bytes) -> None: ...
+
+    async def open_writer(self, key: str) -> DocumentWriter: ...
+
+    async def read(self, key: str) -> bytes: ...
 
     async def delete_prefix(self, prefix: str) -> None: ...
 
@@ -38,6 +52,47 @@ def _split_key(value: str, *, label: str) -> tuple[str, ...]:
     return parts
 
 
+class LocalDocumentWriter:
+    def __init__(self, target: Path, temporary: Path, handle: BinaryIO) -> None:
+        self._target = target
+        self._temporary = temporary
+        self._handle = handle
+        self._state = "open"
+
+    async def write(self, content: bytes) -> None:
+        if self._state != "open":
+            raise RuntimeError(WRITER_CLOSED_MESSAGE)
+        await asyncio.to_thread(self._write_sync, content)
+
+    def _write_sync(self, content: bytes) -> None:
+        self._handle.write(content)
+
+    async def commit(self) -> None:
+        if self._state != "open":
+            raise RuntimeError(WRITER_CLOSED_MESSAGE)
+        await asyncio.to_thread(self._commit_sync)
+        self._state = "committed"
+
+    def _commit_sync(self) -> None:
+        try:
+            self._handle.flush()
+            os.fsync(self._handle.fileno())
+        finally:
+            self._handle.close()
+        self._temporary.replace(self._target)
+
+    async def abort(self) -> None:
+        if self._state != "open":
+            return
+        await asyncio.to_thread(self._abort_sync)
+        self._state = "aborted"
+
+    def _abort_sync(self) -> None:
+        with contextlib.suppress(OSError):
+            self._handle.close()
+        self._temporary.unlink(missing_ok=True)
+
+
 class LocalDocumentStorage:
     def __init__(self, root: Path) -> None:
         self.root = Path(root)
@@ -53,8 +108,21 @@ class LocalDocumentStorage:
         return target
 
     async def write(self, key: str, content: bytes) -> None:
+        writer = await self.open_writer(key)
+        try:
+            await writer.write(content)
+            await writer.commit()
+        except BaseException:
+            await writer.abort()
+            raise
+
+    async def open_writer(self, key: str) -> LocalDocumentWriter:
         target = self._resolve(key, label="key")
-        await asyncio.to_thread(_write_atomically, target, content)
+        return await asyncio.to_thread(_open_writer, target)
+
+    async def read(self, key: str) -> bytes:
+        target = self._resolve(key, label="key")
+        return await asyncio.to_thread(target.read_bytes)
 
     async def delete_prefix(self, prefix: str) -> None:
         target = self._resolve(prefix, label="prefix")
@@ -65,17 +133,11 @@ class LocalDocumentStorage:
         return await asyncio.to_thread(target.is_file)
 
 
-def _write_atomically(target: Path, content: bytes) -> None:
+def _open_writer(target: Path) -> LocalDocumentWriter:
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.parent / f".upload-{uuid4().hex}.tmp"
-    try:
-        with temporary.open("wb") as handle:
-            handle.write(content)
-            handle.flush()
-            os.fsync(handle.fileno())
-        temporary.replace(target)
-    finally:
-        temporary.unlink(missing_ok=True)
+    handle = temporary.open("wb")
+    return LocalDocumentWriter(target, temporary, handle)
 
 
 def _delete_path(target: Path) -> None:

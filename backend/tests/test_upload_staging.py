@@ -105,6 +105,12 @@ class FailingWriteStorage:
             raise OSError(SIMULATED_STORAGE_FAILURE)
         await self.delegate.write(key, content)
 
+    async def open_writer(self, key: str):
+        return await self.delegate.open_writer(key)
+
+    async def read(self, key: str) -> bytes:
+        return await self.delegate.read(key)
+
     async def delete_prefix(self, prefix: str) -> None:
         await self.delegate.delete_prefix(prefix)
 
@@ -118,6 +124,12 @@ class FailingDeleteStorage:
 
     async def write(self, key: str, content: bytes) -> None:
         await self.delegate.write(key, content)
+
+    async def open_writer(self, key: str):
+        return await self.delegate.open_writer(key)
+
+    async def read(self, key: str) -> bytes:
+        return await self.delegate.read(key)
 
     async def delete_prefix(self, _prefix: str) -> None:
         raise OSError(SIMULATED_CLEANUP_FAILURE)

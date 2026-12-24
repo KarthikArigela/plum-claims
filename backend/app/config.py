@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     max_document_file_bytes: int = Field(default=20 * 1024 * 1024, gt=0)
     max_document_total_bytes: int = Field(default=50 * 1024 * 1024, gt=0)
     max_document_total_pages: int = Field(default=50, gt=0)
+    max_request_body_bytes: int = Field(default=52 * 1024 * 1024, gt=0)
+    max_form_field_bytes: int = Field(default=4096, gt=0)
     rate_limit_ip_per_minute: int = Field(default=5, gt=0)
     rate_limit_employee_per_minute: int = Field(default=3, gt=0)
 
@@ -37,6 +39,9 @@ class Settings(BaseSettings):
     def validate_upload_totals(self) -> Settings:
         if self.max_document_file_bytes > self.max_document_total_bytes:
             message = "max_document_file_bytes must not exceed max_document_total_bytes"
+            raise ValueError(message)
+        if self.max_document_total_bytes > self.max_request_body_bytes:
+            message = "max_document_total_bytes must not exceed max_request_body_bytes"
             raise ValueError(message)
         return self
 

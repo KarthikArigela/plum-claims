@@ -15,6 +15,7 @@ async def test_local_storage_writes_reads_and_deletes_generated_prefix(tmp_path:
     await storage.write(SIBLING_FILE_KEY, b"sibling-bytes")
 
     assert await storage.exists(TEST_FILE_KEY)
+    assert await storage.read(TEST_FILE_KEY) == b"document-bytes"
     stored_path = storage.root / Path(*TEST_FILE_KEY.split("/"))
     assert stored_path.read_bytes() == b"document-bytes"
 
@@ -23,6 +24,25 @@ async def test_local_storage_writes_reads_and_deletes_generated_prefix(tmp_path:
     assert not await storage.exists(TEST_FILE_KEY)
     assert await storage.exists(SIBLING_FILE_KEY)
     await storage.delete_prefix("uploads/attempt-1")
+
+
+async def test_local_streaming_writer_commits_or_removes_temporary_file(tmp_path: Path):
+    storage = LocalDocumentStorage(tmp_path / "claim-documents")
+
+    writer = await storage.open_writer(TEST_FILE_KEY)
+    await writer.write(b"streamed-")
+    await writer.write(b"bytes")
+    await writer.commit()
+
+    assert await storage.read(TEST_FILE_KEY) == b"streamed-bytes"
+
+    aborted_key = "uploads/attempt-2/documents/aborted"
+    aborted_writer = await storage.open_writer(aborted_key)
+    await aborted_writer.write(b"partial")
+    await aborted_writer.abort()
+
+    assert not await storage.exists(aborted_key)
+    assert not list(storage.root.rglob(".upload-*.tmp"))
 
 
 @pytest.mark.parametrize(
