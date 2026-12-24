@@ -26,6 +26,21 @@ async def test_local_storage_writes_reads_and_deletes_generated_prefix(tmp_path:
     await storage.delete_prefix("uploads/attempt-1")
 
 
+async def test_local_storage_promotes_staged_file_to_final_key(tmp_path: Path):
+    storage = LocalDocumentStorage(tmp_path / "claim-documents")
+    final_key = "claims/claim-1/documents/document-1"
+
+    await storage.write(TEST_FILE_KEY, b"document-bytes")
+    await storage.promote(TEST_FILE_KEY, final_key)
+
+    assert not await storage.exists(TEST_FILE_KEY)
+    assert await storage.exists(final_key)
+    assert await storage.read(final_key) == b"document-bytes"
+    assert not list(storage.root.rglob(".upload-*.tmp"))
+    with pytest.raises(FileNotFoundError):
+        await storage.promote(TEST_FILE_KEY, final_key)
+
+
 async def test_local_streaming_writer_commits_or_removes_temporary_file(tmp_path: Path):
     storage = LocalDocumentStorage(tmp_path / "claim-documents")
 

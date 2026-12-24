@@ -3,17 +3,12 @@ import codecs
 import contextlib
 import hashlib
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
-from typing import Any
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from pydantic import ValidationError
-from python_multipart.multipart import (
-    END,
-    MultipartCallbacks,
-    MultipartParser,
-    parse_options_header,
-)
+from python_multipart.multipart import END, MultipartParser, parse_options_header
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import ClientDisconnect, Request
 
@@ -34,8 +29,11 @@ from app.claims.upload_staging import (
     normalize_display_filename,
 )
 from app.config import Settings, settings
-from app.db.models import UploadAttempt
+from app.db.models import UploadAttempt, utc_now
 from app.storage import DocumentStorage, DocumentWriter
+
+if TYPE_CHECKING:
+    from python_multipart.multipart import MultipartCallbacks
 
 PARSER_FEED_CHUNK_BYTES = 64 * 1024
 FILE_FIELD_NAME = "files"
@@ -110,10 +108,6 @@ class _CompletedFile:
     size_bytes: int
     sha256: str
     upload_order: int
-
-
-def _utc_now() -> datetime:
-    return datetime.now(UTC)
 
 
 def _parse_content_type(value: str | None) -> tuple[bytes, str]:
@@ -232,7 +226,7 @@ class _MultipartIntake:
             raise ClaimSubmissionError(ClaimErrorCode.INVALID_REQUEST, message)
 
         attempt.state = "PROMOTING"
-        attempt.updated_at = _utc_now()
+        attempt.updated_at = utc_now()
         await self._session.commit()
         return StagedClaimSubmission(
             submission=submission,

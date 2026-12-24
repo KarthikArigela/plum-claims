@@ -30,6 +30,8 @@ class DocumentStorage(Protocol):
 
     async def read(self, key: str) -> bytes: ...
 
+    async def promote(self, source_key: str, destination_key: str) -> None: ...
+
     async def delete_prefix(self, prefix: str) -> None: ...
 
     async def exists(self, key: str) -> bool: ...
@@ -124,6 +126,11 @@ class LocalDocumentStorage:
         target = self._resolve(key, label="key")
         return await asyncio.to_thread(target.read_bytes)
 
+    async def promote(self, source_key: str, destination_key: str) -> None:
+        source = self._resolve(source_key, label="source key")
+        destination = self._resolve(destination_key, label="destination key")
+        await asyncio.to_thread(_promote_path, source, destination)
+
     async def delete_prefix(self, prefix: str) -> None:
         target = self._resolve(prefix, label="prefix")
         await asyncio.to_thread(_delete_path, target)
@@ -138,6 +145,27 @@ def _open_writer(target: Path) -> LocalDocumentWriter:
     temporary = target.parent / f".upload-{uuid4().hex}.tmp"
     handle = temporary.open("wb")
     return LocalDocumentWriter(target, temporary, handle)
+
+
+def _promote_path(source: Path, destination: Path) -> None:
+    if not source.is_file():
+        message = "The staged document is missing and cannot be promoted."
+        raise FileNotFoundError(message)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    source.replace(destination)
+    with destination.open("r+b") as handle:
+        os.fsync(handle.fileno())
+    _fsync_directory(destination.parent)
+
+
+def _fsync_directory(directory: Path) -> None:
+    if os.name == "nt":
+        return
+    descriptor = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
 
 
 def _delete_path(target: Path) -> None:

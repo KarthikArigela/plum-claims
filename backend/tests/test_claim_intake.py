@@ -226,6 +226,9 @@ class FailingStreamingStorage:
     async def read(self, key: str) -> bytes:
         return await self.delegate.read(key)
 
+    async def promote(self, source_key: str, destination_key: str) -> None:
+        await self.delegate.promote(source_key, destination_key)
+
     async def delete_prefix(self, prefix: str) -> None:
         await self.delegate.delete_prefix(prefix)
 
@@ -559,6 +562,64 @@ async def test_invalid_staged_content_cleans_up_staged_files(
 
     assert invalid.value.code is ClaimErrorCode.INVALID_DOCUMENT
     assert all(row[0] == "ABANDONED" for row in await upload_attempt_rows(db_session))
+    assert not stored_files_exist(document_storage)
+    assert await count_claims(db_session) == 0
+
+
+async def test_invalid_later_document_cleans_up_earlier_staged_document(
+    db_session,
+    document_storage: LocalDocumentStorage,
+):
+    corrupt_image = b"\x89PNG\r\n\x1a\ncorrupt"
+    body = build_multipart(
+        fields=base_fields(),
+        files=[
+            ("files", "valid.png", make_image()),
+            ("files", "corrupt.png", corrupt_image),
+        ],
+    )
+
+    with pytest.raises(ClaimSubmissionError) as invalid:
+        await ingest_claim_submission(
+            make_request(body),
+            db_session,
+            storage=document_storage,
+            config=make_settings(document_storage),
+        )
+
+    assert invalid.value.code is ClaimErrorCode.INVALID_DOCUMENT
+    rows = await upload_attempt_rows(db_session)
+    assert len(rows) == 1
+    assert rows[0][0] == "ABANDONED"
+    assert not stored_files_exist(document_storage)
+    assert await count_claims(db_session) == 0
+
+
+async def test_total_page_limit_is_enforced_across_documents(
+    db_session,
+    document_storage: LocalDocumentStorage,
+):
+    body = build_multipart(
+        fields=base_fields(),
+        files=[
+            ("files", "two-pages.pdf", make_pdf(page_count=TWO_PAGES)),
+            ("files", "one-page.png", make_image()),
+        ],
+    )
+    config = make_settings(document_storage, max_document_total_pages=TWO_PAGES)
+
+    with pytest.raises(ClaimSubmissionError) as too_many_pages:
+        await ingest_claim_submission(
+            make_request(body),
+            db_session,
+            storage=document_storage,
+            config=config,
+        )
+
+    assert too_many_pages.value.code is ClaimErrorCode.TOO_MANY_PAGES
+    rows = await upload_attempt_rows(db_session)
+    assert len(rows) == 1
+    assert rows[0][0] == "ABANDONED"
     assert not stored_files_exist(document_storage)
     assert await count_claims(db_session) == 0
 
