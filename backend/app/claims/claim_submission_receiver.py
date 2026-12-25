@@ -4,11 +4,16 @@ import contextlib
 import hashlib
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from uuid import uuid4
 
 from pydantic import ValidationError
-from python_multipart.multipart import END, MultipartParser, parse_options_header
+from python_multipart.multipart import (
+    END,
+    MultipartCallbacks,
+    MultipartParser,
+    parse_options_header,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import ClientDisconnect, Request
 
@@ -31,9 +36,6 @@ from app.claims.temporary_upload_attempts import (
 )
 from app.db.db_tables import UploadAttempt, utc_now
 from app.document_storage import DocumentStorage, DocumentWriter
-
-if TYPE_CHECKING:
-    from python_multipart.multipart import MultipartCallbacks
 
 PARSER_FEED_CHUNK_BYTES = 64 * 1024
 FILE_FIELD_NAME = "files"
@@ -165,7 +167,7 @@ def _validation_error(exc: ValidationError) -> ClaimSubmissionError:
 
 
 class _MultipartIntake:
-    def __init__(  # noqa: PLR0913
+    def __init__(
         self,
         request: Request,
         session: AsyncSession,
@@ -600,8 +602,8 @@ async def ingest_claim_submission(
     now: datetime | None = None,
 ) -> StagedClaimSubmission:
     resolved_config = config or settings
-    header_values = request.headers.getlist(IDEMPOTENCY_KEY_HEADER)
-    if len(header_values) > 1:
+    idempotency_values = request.headers.getlist(IDEMPOTENCY_KEY_HEADER)
+    if len(idempotency_values) > 1:
         message = DUPLICATE_IDEMPOTENCY_MESSAGE
         raise ClaimSubmissionError(ClaimErrorCode.INVALID_IDEMPOTENCY_KEY, message)
 
@@ -610,7 +612,7 @@ async def ingest_claim_submission(
         session,
         storage=storage,
         config=resolved_config,
-        idempotency_header=header_values[0] if header_values else None,
+        idempotency_header=idempotency_values[0] if idempotency_values else None,
         now=now,
     )
     return await intake.run()

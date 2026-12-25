@@ -45,6 +45,9 @@ ignore = ["S101", "T201"]
 fixable = ["ALL"]
 unfixable = ["T201"]
 
+[tool.ruff.lint.pylint]
+max-args = 10
+
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"

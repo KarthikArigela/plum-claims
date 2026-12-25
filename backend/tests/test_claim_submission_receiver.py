@@ -118,7 +118,7 @@ def build_multipart(
     return b"".join(parts)
 
 
-def make_request(  # noqa: PLR0913
+def make_request(
     body: bytes,
     *,
     content_type: str = f"multipart/form-data; boundary={BOUNDARY}",

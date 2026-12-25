@@ -1,8 +1,11 @@
 import hashlib
 import json
 from collections.abc import Sequence
+from typing import Any, cast
 from uuid import UUID, uuid4
 
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.claims.claim_contracts import (
@@ -27,6 +30,9 @@ PROMOTING_ATTEMPT_STATE = "PROMOTING"
 COMMITTED_ATTEMPT_STATE = "COMMITTED"
 SUBMITTED_EVENT_TYPE = "CLAIM_SUBMITTED"
 MEMBER_ACTOR = "MEMBER"
+IDEMPOTENCY_CONFLICT_MESSAGE = (
+    "An idempotency key can only be reused with the same claim details and documents."
+)
 
 
 def compute_request_digest(
@@ -41,16 +47,7 @@ def compute_request_digest(
         "treatment_date": submission.treatment_date.isoformat(),
         "claimed_amount_minor": int(submission.claimed_amount * 100),
         "currency": submission.currency.value,
-        "documents": [
-            {
-                "upload_order": document.upload_order,
-                "media_type": document.media_type,
-                "size_bytes": document.size_bytes,
-                "sha256": document.sha256,
-                "page_count": document.page_count,
-            }
-            for document in documents
-        ],
+        "documents": sorted(document.sha256 for document in documents),
     }
     encoded = json.dumps(
         payload,
@@ -67,6 +64,73 @@ def _claim_storage_prefix(claim_id: UUID) -> str:
 
 def _document_storage_key(claim_id: UUID, document_id: UUID) -> str:
     return f"{_claim_storage_prefix(claim_id)}/documents/{document_id}"
+
+
+def _claim_response(claim: Claim) -> ClaimSubmissionResponse:
+    return ClaimSubmissionResponse(
+        claim_id=claim.id,
+        status=ClaimStatus(claim.status),
+    )
+
+
+async def _find_claim_by_idempotency_key(
+    session: AsyncSession,
+    idempotency_key: str,
+) -> Claim | None:
+    idempotency_column = cast(Any, Claim.idempotency_key)
+    result = await session.execute(
+        select(Claim).where(idempotency_column == idempotency_key)
+    )
+    return result.scalar_one_or_none()
+
+
+def _replay_or_conflict(
+    existing_claim: Claim,
+    request_digest: str,
+) -> ClaimSubmissionResponse:
+    if existing_claim.request_digest != request_digest:
+        raise ClaimSubmissionError(
+            ClaimErrorCode.IDEMPOTENCY_CONFLICT,
+            IDEMPOTENCY_CONFLICT_MESSAGE,
+        )
+    return _claim_response(existing_claim)
+
+
+async def _replay_or_conflict_for_existing_attempt(
+    session: AsyncSession,
+    storage: DocumentStorage,
+    staged: StagedClaimSubmission,
+    request_digest: str,
+) -> ClaimSubmissionResponse | None:
+    upload = staged.upload
+    try:
+        existing_claim = await _find_claim_by_idempotency_key(
+            session,
+            staged.submission.idempotency_key,
+        )
+    except Exception as exc:
+        await abandon_upload_attempt(
+            session,
+            storage,
+            attempt_id=upload.attempt_id,
+            storage_prefix=upload.storage_prefix,
+        )
+        raise ClaimSubmissionError(
+            ClaimErrorCode.SUBMISSION_UNAVAILABLE,
+            SUBMISSION_UNAVAILABLE_MESSAGE,
+        ) from exc
+
+    if existing_claim is None:
+        return None
+    try:
+        return _replay_or_conflict(existing_claim, request_digest)
+    finally:
+        await abandon_upload_attempt(
+            session,
+            storage,
+            attempt_id=upload.attempt_id,
+            storage_prefix=upload.storage_prefix,
+        )
 
 
 async def persist_claim_submission(
@@ -101,6 +165,17 @@ async def persist_claim_submission(
         )
 
     final_prefix: str | None = None
+    request_digest = compute_request_digest(submission, upload.documents)
+
+    existing_response = await _replay_or_conflict_for_existing_attempt(
+        session,
+        storage,
+        staged,
+        request_digest,
+    )
+    if existing_response is not None:
+        return existing_response
+
     try:
         policy = build_claim_policy_context(
             resolved_catalog,
@@ -110,7 +185,6 @@ async def persist_claim_submission(
         )
         claim_id = uuid4()
         final_prefix = _claim_storage_prefix(claim_id)
-        request_digest = compute_request_digest(submission, upload.documents)
         document_rows: list[Document] = []
         for staged_document in upload.documents:
             document_id = uuid4()
@@ -156,10 +230,31 @@ async def persist_claim_submission(
         attempt.updated_at = utc_now()
         session.add_all([claim, *document_rows, event])
         await session.commit()
-        return ClaimSubmissionResponse(
-            claim_id=claim_id,
-            status=ClaimStatus.VALIDATING_DOCUMENTS,
+        return _claim_response(claim)
+    except IntegrityError as exc:
+        await abandon_upload_attempt(
+            session,
+            storage,
+            attempt_id=upload.attempt_id,
+            storage_prefix=upload.storage_prefix,
+            extra_prefixes=(final_prefix,) if final_prefix is not None else (),
         )
+        try:
+            existing_claim = await _find_claim_by_idempotency_key(
+                session,
+                submission.idempotency_key,
+            )
+        except Exception as lookup_exc:
+            raise ClaimSubmissionError(
+                ClaimErrorCode.SUBMISSION_UNAVAILABLE,
+                SUBMISSION_UNAVAILABLE_MESSAGE,
+            ) from lookup_exc
+        if existing_claim is None:
+            raise ClaimSubmissionError(
+                ClaimErrorCode.SUBMISSION_UNAVAILABLE,
+                SUBMISSION_UNAVAILABLE_MESSAGE,
+            ) from exc
+        return _replay_or_conflict(existing_claim, request_digest)
     except Exception as exc:
         await abandon_upload_attempt(
             session,
