@@ -1,7 +1,9 @@
+import ipaddress
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import Field, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 
@@ -22,6 +24,7 @@ class Settings(BaseSettings):
     max_form_field_bytes: int = Field(default=4096, gt=0)
     rate_limit_ip_per_minute: int = Field(default=5, gt=0)
     rate_limit_employee_per_minute: int = Field(default=3, gt=0)
+    trusted_proxy_addresses: Annotated[tuple[str, ...], NoDecode] = ()
 
     model_config = SettingsConfigDict(
         env_file=REPOSITORY_ROOT / ".env",
@@ -34,6 +37,27 @@ class Settings(BaseSettings):
         if value.is_absolute():
             return value
         return (REPOSITORY_ROOT / value).resolve()
+
+    @field_validator("trusted_proxy_addresses", mode="before")
+    @classmethod
+    def parse_trusted_proxy_addresses(cls, value: object) -> tuple[str, ...]:
+        if value is None:
+            return ()
+        if isinstance(value, str):
+            entries = tuple(part.strip() for part in value.split(",") if part.strip())
+        elif isinstance(value, (tuple, list, set, frozenset)):
+            entries = tuple(str(part).strip() for part in value if str(part).strip())
+        else:
+            entries = (str(value).strip(),)
+        for entry in entries:
+            try:
+                ipaddress.ip_network(entry, strict=False)
+            except ValueError as exc:
+                message = (
+                    "trusted_proxy_addresses must contain IP addresses or CIDR ranges"
+                )
+                raise ValueError(message) from exc
+        return entries
 
     @model_validator(mode="after")
     def validate_upload_totals(self) -> Settings:

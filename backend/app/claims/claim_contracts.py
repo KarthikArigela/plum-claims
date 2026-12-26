@@ -126,10 +126,23 @@ class ErrorResponse(BaseModel):
 
 
 class ClaimSubmissionError(Exception):
-    def __init__(self, code: ClaimErrorCode, message: str) -> None:
+    def __init__(
+        self,
+        code: ClaimErrorCode,
+        message: str,
+        *,
+        retry_after_seconds: int | None = None,
+    ) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
+        self.retry_after_seconds = retry_after_seconds
+
+    @property
+    def headers(self) -> dict[str, str]:
+        if self.retry_after_seconds is None:
+            return {}
+        return {"Retry-After": str(self.retry_after_seconds)}
 
     def to_response(self) -> ErrorResponse:
         return ErrorResponse(code=self.code, message=self.message)

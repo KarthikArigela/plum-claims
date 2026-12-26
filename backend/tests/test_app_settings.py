@@ -15,6 +15,7 @@ SETTING_ENV_NAMES = (
     "MAX_FORM_FIELD_BYTES",
     "RATE_LIMIT_IP_PER_MINUTE",
     "RATE_LIMIT_EMPLOYEE_PER_MINUTE",
+    "TRUSTED_PROXY_ADDRESSES",
 )
 
 
@@ -54,6 +55,7 @@ def test_submission_defaults_match_ticket_limits(monkeypatch: pytest.MonkeyPatch
 
     for field, expected in DEFAULT_LIMITS.items():
         assert getattr(settings, field) == expected
+    assert settings.trusted_proxy_addresses == ()
     expected_root = REPOSITORY_ROOT / "storage" / "claim-documents"
     assert settings.document_storage_root == expected_root
 
@@ -73,6 +75,20 @@ def test_submission_limits_can_be_overridden_by_environment(monkeypatch: pytest.
 
     for field, expected in OVERRIDDEN_LIMITS.items():
         assert getattr(settings, field) == expected
+
+
+def test_trusted_proxy_addresses_are_parsed_and_validated(monkeypatch: pytest.MonkeyPatch):
+    settings = make_settings(
+        monkeypatch,
+        TRUSTED_PROXY_ADDRESSES="127.0.0.1, 10.0.0.0/8",
+    )
+
+    assert settings.trusted_proxy_addresses == ("127.0.0.1", "10.0.0.0/8")
+
+
+def test_invalid_trusted_proxy_addresses_are_rejected(monkeypatch: pytest.MonkeyPatch):
+    with pytest.raises(ValidationError, match="trusted_proxy_addresses"):
+        make_settings(monkeypatch, TRUSTED_PROXY_ADDRESSES="not-an-ip")
 
 
 def test_relative_storage_root_is_resolved_from_repository_root(monkeypatch: pytest.MonkeyPatch):

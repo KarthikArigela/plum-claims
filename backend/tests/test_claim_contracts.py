@@ -11,6 +11,7 @@ from app.claims.claim_contracts import (
     ClaimErrorCode,
     ClaimStatus,
     ClaimSubmission,
+    ClaimSubmissionError,
     ClaimSubmissionResponse,
     CurrencyCode,
     ErrorCode,
@@ -143,3 +144,21 @@ def test_error_response_accepts_claim_and_policy_resolution_codes():
 def test_error_response_requires_a_message():
     with pytest.raises(ValidationError):
         ErrorResponse(code=ClaimErrorCode.INVALID_REQUEST, message="")
+
+
+def test_rate_limit_error_exposes_retry_after_header():
+    error = ClaimSubmissionError(
+        ClaimErrorCode.RATE_LIMIT_EXCEEDED,
+        "Too many claim submission attempts.",
+        retry_after_seconds=17,
+    )
+
+    assert http_status_for(error.code) is HTTPStatus.TOO_MANY_REQUESTS
+    assert error.to_response().code is ClaimErrorCode.RATE_LIMIT_EXCEEDED
+    assert error.headers == {"Retry-After": "17"}
+
+
+def test_submission_error_without_retry_after_has_no_extra_headers():
+    error = ClaimSubmissionError(ClaimErrorCode.INVALID_REQUEST, "Invalid request.")
+
+    assert error.headers == {}

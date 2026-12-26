@@ -4,16 +4,11 @@ import contextlib
 import hashlib
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
-from uuid import uuid4
+from typing import TYPE_CHECKING, Any
+from uuid import UUID, uuid4
 
 from pydantic import ValidationError
-from python_multipart.multipart import (
-    END,
-    MultipartCallbacks,
-    MultipartParser,
-    parse_options_header,
-)
+from python_multipart.multipart import END, MultipartParser, parse_options_header
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import ClientDisconnect, Request
 
@@ -23,6 +18,10 @@ from app.claims.claim_contracts import (
     ClaimErrorCode,
     ClaimSubmission,
     ClaimSubmissionError,
+)
+from app.claims.claim_submission_rate_limits import (
+    enforce_submission_rate_limits,
+    resolve_client_address,
 )
 from app.claims.document_validation import validate_document
 from app.claims.temporary_upload_attempts import (
@@ -36,6 +35,9 @@ from app.claims.temporary_upload_attempts import (
 )
 from app.db.db_tables import UploadAttempt, utc_now
 from app.document_storage import DocumentStorage, DocumentWriter
+
+if TYPE_CHECKING:
+    from python_multipart.multipart import MultipartCallbacks
 
 PARSER_FEED_CHUNK_BYTES = 64 * 1024
 FILE_FIELD_NAME = "files"
@@ -198,6 +200,8 @@ class _MultipartIntake:
         self._pending_finished: list[_StagedFilePart] = []
         self._completed_files: list[_CompletedFile] = []
         self._attempt: UploadAttempt | None = None
+        self._attempt_id: UUID | None = None
+        self._attempt_storage_prefix: str | None = None
 
     async def run(self) -> StagedClaimSubmission:
         try:
@@ -220,6 +224,12 @@ class _MultipartIntake:
 
     async def _execute(self) -> StagedClaimSubmission:
         await self._receive_and_parse()
+        await enforce_submission_rate_limits(
+            self._session,
+            client_address=resolve_client_address(self._request, self._config),
+            employee_id=self._fields.get("employee_id"),
+            config=self._config,
+        )
         submission = self._build_submission()
         staged_documents = await self._validate_staged_files()
         attempt = self._attempt
@@ -493,6 +503,8 @@ class _MultipartIntake:
     async def _ensure_writer(self, part: _StagedFilePart) -> None:
         if self._attempt is None:
             self._attempt = await create_upload_attempt(self._session, now=self._now)
+            self._attempt_id = self._attempt.id
+            self._attempt_storage_prefix = self._attempt.storage_prefix
         if part.storage_key is None:
             part.storage_key = f"{self._attempt.storage_prefix}/documents/{uuid4()}"
         if part.writer is None:
@@ -573,14 +585,15 @@ class _MultipartIntake:
 
     async def _cleanup_failure(self) -> None:
         await self._abort_open_writers()
-        attempt = self._attempt
-        if attempt is None:
+        attempt_id = self._attempt_id
+        storage_prefix = self._attempt_storage_prefix
+        if attempt_id is None or storage_prefix is None:
             return
         await abandon_upload_attempt(
             self._session,
             self._storage,
-            attempt_id=attempt.id,
-            storage_prefix=attempt.storage_prefix,
+            attempt_id=attempt_id,
+            storage_prefix=storage_prefix,
         )
 
     async def _abort_open_writers(self) -> None:
