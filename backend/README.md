@@ -38,6 +38,7 @@ The API is available at <http://127.0.0.1:8000>. Without `uv`, install the proje
 - `GET /` - basic API response
 - `GET /health` - confirms the API process is responding
 - `GET /ready` - checks PostgreSQL connectivity; returns `503` if unavailable
+- `POST /claims` - accepts multipart claim details and documents, persists the claim, and returns its ID and initial status
 - `POST /claims/preview` - validates employee ID, patient name, and treatment date; does not persist data
 
 Interactive API documentation: <http://127.0.0.1:8000/docs>.
@@ -47,7 +48,7 @@ Interactive API documentation: <http://127.0.0.1:8000/docs>.
 Run the reconciliation command after an interrupted submission or crash to remove files from expired/abandoned upload attempts and unreferenced final claim objects. It never wipes the storage root and keeps files referenced by document records.
 
 ```powershell
-uv run python -m app.claims.claim_storage_reconciliation
+uv run python -m app.claims.claim_storage_crash_leftover_cleanup
 ```
 
 ## Tests
