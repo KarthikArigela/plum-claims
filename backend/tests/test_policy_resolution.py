@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.policy.catalog import CATALOG_DIR, load_catalog
-from app.policy.member_policy import (
+from app.policy.policy_catalog import CATALOG_DIR, load_catalog
+from app.policy.policy_resolution import (
     CoveredPerson,
     ResolutionError,
     ResolutionErrorCode,

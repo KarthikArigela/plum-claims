@@ -8,6 +8,7 @@ dependencies = [
     "fastapi[standard]>=0.165.0",
     "uvicorn[standard]>=0.54.0",
     "sqlmodel>=0.0.50",
+    "sqlalchemy[asyncio]>=2.1.10",
     "asyncpg>=0.32.0",
     "alembic>=1.20.1",
     "pydantic>=2.14.4",
@@ -43,6 +44,9 @@ select = ["E", "F", "I", "UP", "W", "C4", "C90", "PTH", "T20", "TID", "TRY", "SI
 ignore = ["S101", "T201"]
 fixable = ["ALL"]
 unfixable = ["T201"]
+
+[tool.ruff.lint.pylint]
+max-args = 10
 
 [tool.ruff.format]
 quote-style = "double"
