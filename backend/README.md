@@ -42,6 +42,14 @@ The API is available at <http://127.0.0.1:8000>. Without `uv`, install the proje
 
 Interactive API documentation: <http://127.0.0.1:8000/docs>.
 
+## Storage reconciliation
+
+Run the reconciliation command after an interrupted submission or crash to remove files from expired/abandoned upload attempts and unreferenced final claim objects. It never wipes the storage root and keeps files referenced by document records.
+
+```powershell
+uv run python -m app.claims.claim_storage_reconciliation
+```
+
 ## Tests
 
 From `backend/`:

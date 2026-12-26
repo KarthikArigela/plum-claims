@@ -139,6 +139,23 @@ class LocalDocumentStorage:
         target = self._resolve(key, label="key")
         return await asyncio.to_thread(target.is_file)
 
+    async def list_keys(self, prefix: str) -> list[str]:
+        target = self._resolve(prefix, label="prefix")
+        root = self.root.resolve()
+        return await asyncio.to_thread(_list_keys, root, target)
+
+
+def _list_keys(root: Path, target: Path) -> list[str]:
+    if not target.exists():
+        return []
+    if target.is_file():
+        return [target.relative_to(root).as_posix()]
+    return sorted(
+        path.relative_to(root).as_posix()
+        for path in target.rglob("*")
+        if path.is_file()
+    )
+
 
 def _open_writer(target: Path) -> LocalDocumentWriter:
     target.parent.mkdir(parents=True, exist_ok=True)

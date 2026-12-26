@@ -26,6 +26,7 @@ from app.claims.claim_submission_rate_limits import (
 from app.claims.document_validation import validate_document
 from app.claims.temporary_upload_attempts import (
     SUBMISSION_UNAVAILABLE_MESSAGE,
+    UPLOAD_LEASE_DURATION,
     StagedDocument,
     StagedUpload,
     abandon_upload_attempt,
@@ -237,8 +238,13 @@ class _MultipartIntake:
             message = MISSING_FILES_MESSAGE
             raise ClaimSubmissionError(ClaimErrorCode.INVALID_REQUEST, message)
 
+        promoted_at = self._now or utc_now()
         attempt.state = "PROMOTING"
-        attempt.updated_at = utc_now()
+        attempt.updated_at = promoted_at
+        attempt.lease_expires_at = max(
+            attempt.lease_expires_at,
+            promoted_at + UPLOAD_LEASE_DURATION,
+        )
         await self._session.commit()
         return StagedClaimSubmission(
             submission=submission,

@@ -73,6 +73,40 @@ def _claim_response(claim: Claim) -> ClaimSubmissionResponse:
     )
 
 
+async def _ensure_attempt_lease(
+    session: AsyncSession,
+    storage: DocumentStorage,
+    attempt: UploadAttempt,
+    *,
+    attempt_id: UUID,
+    storage_prefix: str,
+) -> None:
+    if attempt.lease_expires_at > utc_now():
+        return
+    await abandon_upload_attempt(
+        session,
+        storage,
+        attempt_id=attempt_id,
+        storage_prefix=storage_prefix,
+    )
+    raise ClaimSubmissionError(
+        ClaimErrorCode.SUBMISSION_UNAVAILABLE,
+        SUBMISSION_UNAVAILABLE_MESSAGE,
+    )
+
+
+async def _promote_document(
+    storage: DocumentStorage,
+    source_key: str,
+    destination_key: str,
+) -> None:
+    await storage.promote(source_key, destination_key)
+    if await storage.exists(destination_key):
+        return
+    message = "The promoted document could not be verified. Please retry the submission."
+    raise ClaimSubmissionError(ClaimErrorCode.SUBMISSION_UNAVAILABLE, message)
+
+
 async def _find_claim_by_idempotency_key(
     session: AsyncSession,
     idempotency_key: str,
@@ -176,6 +210,14 @@ async def persist_claim_submission(
     if existing_response is not None:
         return existing_response
 
+    await _ensure_attempt_lease(
+        session,
+        storage,
+        attempt,
+        attempt_id=upload.attempt_id,
+        storage_prefix=upload.storage_prefix,
+    )
+
     try:
         policy = build_claim_policy_context(
             resolved_catalog,
@@ -189,7 +231,11 @@ async def persist_claim_submission(
         for staged_document in upload.documents:
             document_id = uuid4()
             storage_key = _document_storage_key(claim_id, document_id)
-            await storage.promote(staged_document.storage_key, storage_key)
+            await _promote_document(
+                storage,
+                staged_document.storage_key,
+                storage_key,
+            )
             document_rows.append(
                 Document(
                     id=document_id,
